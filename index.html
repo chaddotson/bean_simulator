@@ -111,10 +111,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .dock .heat output{float:right;color:var(--corn)}
 .dock select{font:inherit;font-weight:700;border-radius:99px;border:0;padding:.5em .8em;background:var(--paper);color:var(--ink)}
 .story-only,.sand-only{display:contents}
-.sand .story-only{display:none}.story .sand-only{display:none}
+.sand .story-only,.story .sand-only,.cook .story-only:not(.ck),.cook .sand-only,.sand .cook-only,.story .cook-only{display:none}
+.cook-only{display:contents}
+.cookm .meter span{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
+.cookm .meter b{font-variant-numeric:tabular-nums}
+.cookm .meter .bar i{transition:width .25s linear}
+.cookm .meter.low b{color:#ffb3a6}
+.hud .face{width:58px;height:46px;border-radius:12px;background:var(--mist);flex:none;margin-left:-8px}
+#bFix{min-width:10.5em}#bAdd{font-variant-numeric:tabular-nums}
 
 /* end */
-#end{align-items:center;justify-content:center}
+#end,#cook{align-items:center;justify-content:center}
 .report{pointer-events:auto;background:var(--paper);width:min(880px,100%);max-height:100%;overflow:auto;border-radius:14px;display:grid;grid-template-columns:minmax(220px,38%) 1fr;box-shadow:0 8px 0 rgba(6,48,43,.5)}
 .report .pic{background:var(--chili);display:flex;flex-direction:column;color:#fff;padding:20px;text-align:center;align-items:center;justify-content:center;gap:8px}
 .report .pic canvas{width:100%;max-width:270px;aspect-ratio:1;border-radius:14px}
@@ -126,6 +133,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .report dt{color:#3c4a55}.report dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
 .report .btn.alt{background:var(--mist)}
 .report .row{display:flex;flex-wrap:wrap;gap:10px 12px}
+
+#cook dl{grid-template-columns:auto 1fr}#ckHint{font-size:.98rem}
 
 /* dialogs */
 dialog{border:0;border-radius:18px;padding:0;width:min(960px,94vw);max-height:90vh;color:var(--ink);background:var(--paper)}
@@ -157,6 +166,7 @@ dialog h3{font-size:1.25rem;margin:22px 0 10px}dialog h3:first-child{margin-top:
   #title .btn.alt{padding:.55em 1em}#title .row{gap:9px}
   .packet .txt{font-size:.88rem;padding:9px 11px 12px}.packet .top{padding:10px 11px 8px}
   .report{grid-template-columns:1fr}.report .pic{padding:12px}.report .pic canvas{max-width:150px}.report .body{padding:18px}
+  .hud .face{width:48px;height:38px}.cook .dock .heat{flex-basis:100%;max-width:none}.cook .dock .btn{padding:.45em .8em;font-size:.95rem}
   .dock{padding:10px 12px;gap:8px 12px}.dock .btn{padding:.5em 1em}
   .cap{font-size:1rem}
 }
@@ -175,6 +185,7 @@ dialog h3{font-size:1.25rem;margin:22px 0 10px}dialog h3:first-child{margin-top:
   <p class="tag">The most realistic bean experience currently permitted.</p>
   <div class="row"><button class="btn big" id="bPlay">Be a bean</button></div>
   <div class="row">
+    <button class="btn alt" id="bCook">Cook</button>
     <button class="btn alt" id="bPot">Just the pot</button>
     <button class="btn alt" id="bDex">Beandex</button>
     <button class="btn alt" id="bSet">Settings</button>
@@ -204,8 +215,10 @@ dialog h3{font-size:1.25rem;margin:22px 0 10px}dialog h3:first-child{margin-top:
   <div class="stackT"><div class="hud" data-hud></div><p class="cap" id="potCap" aria-live="polite"></p></div>
   <div class="dock">
     <div class="heat"><label for="heat">Heat <output id="heatName"></output></label><input id="heat" type="range" min="0" max="10" step="0.5" value="0"></div>
-    <span class="story-only">
+    <span class="story-only ck">
       <div class="g"><label>Doneness</label><div class="bar"><i id="gDone" style="background:var(--corn)"></i></div></div>
+    </span>
+    <span class="story-only ck">
       <div class="g"><label>Scorching</label><div class="bar"><i id="gBurn" style="background:#ff6a4d"></i></div></div>
     </span>
     <span class="sand-only">
@@ -219,8 +232,22 @@ dialog h3{font-size:1.25rem;margin:22px 0 10px}dialog h3:first-child{margin-top:
       <button class="btn alt" id="bDrain">Empty</button>
       <button class="btn red" id="bBoom">Regret</button>
     </span>
-    <span class="story-only"><button class="btn" id="bServe">Serve</button></span>
+    <span class="cook-only">
+      <button class="btn alt" id="bAdd">Add 5 beans</button>
+      <button class="btn red" id="bFix" disabled>Nothing’s wrong</button>
+    </span>
+    <span class="story-only ck"><button class="btn" id="bServe">Serve</button></span>
   </div>
+</section>
+
+<section id="cook" class="screen">
+  <article class="report">
+    <div class="pic"><canvas id="ckPic" width="540" height="540"></canvas><b id="ckBean"></b><span id="ckTag"></span></div>
+    <div class="body">
+      <h2 id="ckTitle" tabindex="-1"></h2><p class="story" id="ckText"></p><dl id="ckStats"></dl><p id="ckHint"></p>
+      <div class="row"><button class="btn" id="bCkGo"></button><button class="btn alt" data-home>Title</button></div>
+    </div>
+  </article>
 </section>
 
 <section id="end" class="screen">
@@ -264,7 +291,7 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const mixHex=(a,b,t)=>{const x=hex(a),y=hex(b);return `rgb(${x.map((v,i)=>Math.round(lerp(v,y[i],t)*255)).join()})`};
 
 const SAVE='beansim.v1';
-let save={beans:{},ends:{},caught:{},seen:[],runs:0,jelly:false,sound:true,music:true,voice:false,many:1,gas:false};
+let save={beans:{},ends:{},caught:{},seen:[],runs:0,jelly:false,sound:true,music:true,voice:false,many:1,gas:false,cook:0};
 try{Object.assign(save,JSON.parse(localStorage.getItem(SAVE)||'{}'))}catch(e){}
 const persist=()=>{try{localStorage.setItem(SAVE,JSON.stringify(save))}catch(e){}};
 
@@ -820,13 +847,20 @@ $$('[data-hud]').forEach(h=>{
   const q=document.createElement('button');q.className='quit';q.textContent='Quit';q.onclick=()=>{SFX.click();goHome()};
   h.append(w,m,q);
 });
+// Cook mode's own readouts live in the pot's header
+{const h=$('#pot .hud'),f=document.createElement('canvas');f.className='face cook-face';f.width=174;f.height=138;f.id='ckFace';h.prepend(f);
+ const m=document.createElement('div');m.className='meters cookm';m.id='ckMeters';
+ for(const[id,n,c]of[['Ready','Ready','#ffc933'],['In','In the pot','#8fe0a8'],['Gas','Gas','#5cc4ff']]){const d=document.createElement('div');d.className='meter';d.id='ck'+id;d.innerHTML=`<span>${n}<b></b></span><div class="bar" role="meter" aria-label="${n}" aria-valuemin="0"><i style="background:${c}"></i></div>`;m.append(d)}
+ h.insertBefore(m,h.querySelector('.quit'))}
+$('#ckMeters').style.display=$('#ckFace').style.display='none';
 const PLACE={soil:'The Soil',vine:'The Vine',pod:'The Pod',sort:'The Sorting',pot:'The Pot',sand:'Just the Pot'};
 function hud(deltas){
   $$('[data-hud]').forEach(h=>{
-    h.querySelector('.where span').textContent=PLACE[sceneName]||'';
-    h.querySelector('.where small').textContent=S?`Day ${S.day}, ${S.bean.name}`:'No objectives';
+    const ck=sceneName==='cook'&&CK;
+    h.querySelector('.where span').textContent=ck?`${CK.need} ${CK.name}`:PLACE[sceneName]||'';
+    h.querySelector('.where small').textContent=ck?`Order ${CK.n}, for ${CK.who[0]}`:S?`Day ${S.day}, ${S.bean.name}`:'No objectives';
     h.querySelector('.meters').style.display=S?'':'none';
-    if(S)h.querySelectorAll('.meter').forEach((m,i)=>{
+    if(S)h.querySelectorAll('.meters:not(.cookm) .meter').forEach((m,i)=>{
       m.querySelector('i').style.width=S.m[i]+'%';m.querySelector('.bar').setAttribute('aria-valuenow',Math.round(S.m[i]));
       m.classList.toggle('low',S.m[i]<18||(i===0&&S.m[i]>84));
       const d=m.querySelector('.dl');if(deltas){d.classList.remove('go');if(deltas[i]){d.textContent=(deltas[i]>0?'+':'−')+Math.abs(deltas[i]);d.style.color=deltas[i]>0?'#b8f7c4':'#ffb3a6';void d.offsetWidth;d.classList.add('go')}}
@@ -1063,7 +1097,7 @@ function you(x,y){const o=calm?0:Math.sin(T*5)*4;fg.fillStyle='#fff';fg.strokeSt
 /* ============================================================ scene: the pot (physics) */
 const MAXB=1100;
 const P={x:new Float32Array(MAXB*2),y:new Float32Array(MAXB*2),px:new Float32Array(MAXB*2),py:new Float32Array(MAXB*2),r:new Float32Array(MAXB*2)};
-const B={n:0,L:new Float32Array(MAXB),h:new Float32Array(MAXB),seed:new Float32Array(MAXB),pop:new Float32Array(MAXB),k:Array(MAXB)};
+const B={n:0,L:new Float32Array(MAXB),h:new Float32Array(MAXB),seed:new Float32Array(MAXB),pop:new Float32Array(MAXB),d:new Float32Array(MAXB),k:Array(MAXB)};
 const CELL=36,GX0=-900,GY0=-900,GW_=50,GH_=42,cnt=new Int32Array(GW_*GH_+1),cel=new Int32Array(MAXB*2),ord=new Int32Array(MAXB*2);
 const HEATN=['Off','Rumor','Warm','Bath','Simmer','Simmer','Boil','Rolling boil','Argument','Volcano','Regret'];
 const pot={
@@ -1074,8 +1108,10 @@ const pot={
   },
   resize(){this.layout()},
   enter(sand){
+    const ck=this.ck=sand==='cook'?CK:null;sand=!!sand;$('#ckMeters').style.display=$('#ckFace').style.display=ck?'':'none';
     this.sand=sand;B.n=0;this.temp=this.heat=0;$('#heat').value=0;$('#heatName').textContent=HEATN[0];this.grav=1;this.done=0;this.burn=0;this.stick=0;this.out=0;this.over=false;this.ox=0;this.shake=0;this.auto=0;this.queue=[];this.steam=[];this.bub=[];this.said={};this.capT=0;this.popped=false;this.sinceStir=0;
-    $('#pot').className='screen on '+(sand?'sand':'story');$('#bGrav').textContent='Gravity: Earth';this.layout();
+    $('#pot').className='screen on '+(ck?'cook':sand?'sand':'story');$('#bGrav').textContent='Gravity: Earth';this.layout();
+    if(ck)return kitchen.start(ck);
     const area=this.hw*2*this.D;let n=Math.round(area/470*(sand?.35:.62)*save.many*(sand?1:.9));n=Math.min(n,sand?500:560);
     if(!sand){
       this.add(S.bean.id,0,-2500,0);
@@ -1088,11 +1124,11 @@ const pot={
   say(t,d=4.5){$('#potCap').textContent=t;this.capT=d;speak(t)},
   add(id,x,y,a=rnd(0,TAU),v=0){
     if(B.n>=MAXB)return-1;const k=LOOK[id],i=B.n++,h=14.5*k.size,r=Math.max(3.4,h*Math.min(k.w,.95)*.98),L=Math.max(h*.25,2*(h-r)),c=Math.cos(a)*L/2,s=Math.sin(a)*L/2,p=i*2;
-    B.k[i]=k;B.L[i]=L;B.h[i]=h;B.seed[i]=R();B.pop[i]=0;
+    B.k[i]=k;B.L[i]=L;B.h[i]=h;B.seed[i]=R();B.pop[i]=B.d[i]=0;
     P.x[p]=P.px[p]=x-c;P.y[p]=y-s;P.py[p]=y-s-v;P.x[p+1]=P.px[p+1]=x+c;P.y[p+1]=y+s;P.py[p+1]=y+s-v;P.r[p]=P.r[p+1]=r;return i;
   },
-  rm(i){const j=--B.n;if(i===j)return;B.k[i]=B.k[j];for(const f of['L','h','seed','pop'])B[f][i]=B[f][j];for(const f in P){P[f][i*2]=P[f][j*2];P[f][i*2+1]=P[f][j*2+1]}},
-  bars(){$('#gDone').style.width=this.done+'%';$('#gBurn').style.width=this.burn+'%';$('#bServe').textContent=this.done>=100?'Serve':'Serve early'},
+  rm(i){const j=--B.n;if(i===j)return;B.k[i]=B.k[j];for(const f of['L','h','seed','pop','d'])B[f][i]=B[f][j];for(const f in P){P[f][i*2]=P[f][j*2];P[f][i*2+1]=P[f][j*2+1]}},
+  bars(){if(this.ck)return kitchen.bars();$('#gDone').style.width=this.done+'%';$('#gBurn').style.width=this.burn+'%';$('#bServe').textContent=this.done>=100?'Serve':'Serve early'},
   step(){
     const n=B.n*2,h=1/180,g=1500*this.grav*h*h,x=P.x,y=P.y,px=P.px,py=P.py,rr=P.r,Te=this.temp,w=this.water,sp=this.sp,t=this.pt=(this.pt||0)+h,hw=this.hw,D=this.D,cr=this.cr,ox=this.ox;
     const wl=this.grav>0;
@@ -1135,9 +1171,9 @@ const pot={
   pop(i){if(B.pop[i])return;B.pop[i]=.01;P.r[i*2]*=1.3;P.r[i*2+1]*=1.3;P.py[i*2]+=6;P.py[i*2+1]+=5;P.px[i*2]+=rnd(-3,3);SFX.pop()},
   update(dt){
     if(R()<.05)this.layout();const sc=this.scale;
-    this.temp=lerp(this.temp,this.heat,Math.min(1,dt*.7));
+    if(this.ck)kitchen.warm(dt);else this.temp=lerp(this.temp,this.heat,Math.min(1,dt*.7));
     // pouring
-    let q=Math.min(this.queue.length,Math.ceil(dt*170));while(q-->0){const id=this.queue.pop();this.add(id,rnd(-.55,.55)*this.hw,-rnd(150,330),undefined,3);if(R()<.13)SFX.plop()}
+    let q=Math.min(this.queue.length,this.ck?kitchen.pour(dt):Math.ceil(dt*170));while(q-->0){const id=this.queue.pop();this.add(id,rnd(-.55,.55)*this.hw,-rnd(150,330),undefined,3);if(R()<.13)SFX.plop()}
     if(this.pour&&B.n<MAXB){const id=$('#pourKind').value;for(let i=0;i<2;i++)this.add(id==='any'?pick(REAL):id==='not'?pick(Object.keys(NOT)):id,rnd(-40,40),-rnd(180,260),undefined,4);if(R()<.3)SFX.plop()}
     // spoon
     const sp=this.sp;let tx=sp.x,ty=sp.y,on=false;
@@ -1157,9 +1193,10 @@ const pot={
     if(Te>8.2&&R()<dt*(Te-7.5)*1.1){this.erupt(rnd(-.85,.85)*this.hw,rnd(7,11));SFX.plop()}
     if(Te>7.6)for(let i=0;i<B.n;i++)if(B.k[i].id==='nuna'&&!B.pop[i]&&P.y[i*2]>0&&R()<dt*.09){this.pop(i);if(i===0&&!this.sand){this.popped=true;this.say('You popped. In a soup. Everyone heard. You feel incredible.',6)}}
     for(let i=0;i<B.n;i++)if(B.pop[i]>0&&B.pop[i]<1)B.pop[i]=Math.min(1,B.pop[i]+dt*8);
-    for(let i=B.n-1;i>0;i--)if(P.y[i*2]>900||P.y[i*2]<-2600||Math.abs(P.x[i*2])>W/sc/2+140)this.rm(i);
+    for(let i=B.n-1;i>=(this.sand?0:1);i--)if(P.y[i*2]>900||P.y[i*2]<-2600||Math.abs(P.x[i*2])>W/sc/2+140)this.rm(i);
     if(!this.sand&&!this.over)this.cook(dt,Te);
-    this.capT-=dt;if(this.sand&&this.capT<-9){this.say(pick([`There are ${B.n} beans. You could count them.`,'This is the whole mode.','Nothing is being simulated here except everything.',`${B.n} beans, all looking at your spoon.`,'You’re doing well. There’s no measure of it.']))}
+    if(this.ck&&!this.over)kitchen.update(dt,Te);
+    this.capT-=dt;if(this.sand&&!this.ck&&this.capT<-9){this.say(pick([`There are ${B.n} beans. You could count them.`,'This is the whole mode.','Nothing is being simulated here except everything.',`${B.n} beans, all looking at your spoon.`,'You’re doing well. There’s no measure of it.']))}
     // steam and bubbles
     if(Te>2&&this.steam.length<40&&R()<dt*Te*1.6)this.steam.push([rnd(-.8,.8)*this.hw,this.water,0,rnd(14,30)]);
     for(const s of this.steam){s[2]+=dt*.38;s[1]-=dt*70}this.steam=this.steam.filter(s=>s[2]<1);
@@ -1187,7 +1224,8 @@ const pot={
     if(this.out>.1&&f('out'))this.say('You’re out. You’re out of the pot. Act like a crumb.',9);
     if(this.out>2.2||ay>800||ax>W/this.scale/2+130)this.finish('escape');
   },
-  finish(e){if(this.over)return;this.over=true;const m=S.m;
+  tap(x,y){if(this.ck&&!this.over)kitchen.tap(x,y)},
+  finish(e){if(this.over)return;if(this.ck)return kitchen.finish('served');this.over=true;const m=S.m;
     e=e||(this.popped?'pop':this.burn>=60?'refried':this.done<70?'crunchy':S.bean.id==='jelly'?'candy':S.missed.length>=3?'three':m[2]>=84&&m[2]>=m[1]?'magic':m[1]>=82?'heirloom':m[0]>=68?'broth':Math.min(...m)>=44?'burrito':'chili');
     S.cook=Math.round(this.done);finishRun(e)},
   draw(){
@@ -1197,12 +1235,12 @@ const pot={
     const fy=ty+(D+46)*s;c.fillStyle='#1b1830';c.fillRect(0,fy,W,H);c.fillStyle='#3b3558';c.fillRect(0,fy,W,5*s);
     c.save();c.translate(cx+this.ox*s,ty);c.scale(s,s);
     // flame
-    c.fillStyle='#46406a';c.fillRect(-hw*.6,D+36,hw*1.2,10);if(this.heat>0)for(let i=0;i<13;i++){const x=(i-6)*hw*.095,h=(6+this.heat*2.7)*(1+.25*Math.sin(T*17+i*2.3));for(const[z,col]of[[1,this.heat>7?'#ff7a2e':'#3fa3ff'],[.5,'#fff2b0']]){c.fillStyle=col;c.beginPath();c.moveTo(x-9*z,D+38);c.quadraticCurveTo(x-9*z,D+38-h*z*.6,x,D+38-h*z);c.quadraticCurveTo(x+9*z,D+38-h*z*.6,x+9*z,D+38);c.fill()}}
+    c.fillStyle='#46406a';c.fillRect(-hw*.6,D+36,hw*1.2,10);if(this.heat>0&&!(this.ck&&(kitchen.out||kitchen.gas<=0)))for(let i=0;i<13;i++){const x=(i-6)*hw*.095,h=(6+this.heat*2.7)*(1+.25*Math.sin(T*17+i*2.3));for(const[z,col]of[[1,this.heat>7?'#ff7a2e':'#3fa3ff'],[.5,'#fff2b0']]){c.fillStyle=col;c.beginPath();c.moveTo(x-9*z,D+38);c.quadraticCurveTo(x-9*z,D+38-h*z*.6,x,D+38-h*z);c.quadraticCurveTo(x+9*z,D+38-h*z*.6,x+9*z,D+38);c.fill()}}
     // pot body
     const body=(o,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(-hw-o,0);c.lineTo(-hw-o,D-this.cr);c.quadraticCurveTo(-hw-o,D+o,-hw+this.cr,D+o);c.lineTo(hw-this.cr,D+o);c.quadraticCurveTo(hw+o,D+o,hw+o,D-this.cr);c.lineTo(hw+o,0);c.closePath();c.fill()};
     c.strokeStyle='#8f1518';c.lineWidth=16;for(const q of[-1,1]){c.beginPath();c.moveTo(q*(hw+14),50);c.bezierCurveTo(q*(hw+62),46,q*(hw+62),112,q*(hw+14),108);c.stroke()}
     body(18,'#d9302c');body(0,'#e9f4ee');
-    const dn=this.sand?.4:this.done/100,lin=c.createLinearGradient(0,this.water,0,D);const br=this.burn/100||0;
+    const dn=this.sand&&!this.ck?.4:this.done/100,lin=c.createLinearGradient(0,this.water,0,D);const br=this.burn/100||0;
     lin.addColorStop(0,mixHex('#d3ece0','#eab05c',dn));lin.addColorStop(1,mixHex('#bfe2cf',br>.4?'#5d2a17':'#c9793a',Math.max(dn,br)));
     c.save();c.beginPath();c.moveTo(-hw,this.water);for(let x=-hw;x<=hw;x+=12)c.lineTo(x,this.water+Math.sin(x*.05+T*3)*(1+this.temp*.5));c.lineTo(hw,D-this.cr);c.quadraticCurveTo(hw,D,hw-this.cr,D);c.lineTo(-hw+this.cr,D);c.quadraticCurveTo(-hw,D,-hw,D-this.cr);c.closePath();c.fillStyle=lin;c.fill();c.restore();
     c.fillStyle='#ff6a5c';for(const q of[-1,1]){c.beginPath();c.arc(q*(hw+9),0,10,0,TAU);c.fill()}
@@ -1210,13 +1248,14 @@ const pot={
     // beans
     const sp=this.sp,mx=this.sp.on?sp.x:mouse.seen?(mouse.x-cx)/s:0,my=this.sp.on?sp.y:mouse.seen?(mouse.y-ty)/s:-300,hot=clamp((this.temp-5.5)/3,0,1);
     for(let i=B.n-1;i>=0;i--){const a=i*2,b=a+1,x=(P.x[a]+P.x[b])/2,y=(P.y[a]+P.y[b])/2,an=Math.atan2(P.y[b]-P.y[a],P.x[b]-P.x[a]),dx=mx-x,dy=my-y,d=Math.sqrt(dx*dx+dy*dy)+1,sd=B.seed[i],me=i===0&&!this.sand,k=B.k[i];
-      if(me){const pn=G.bean;}
+      if(this.ck&&B.d[i]>=100&&!B.pop[i]){G.bean(cx+x*s,ty+y*s,an,B.h[i]*s,k,sd,dx/d,dy/d,1,1.22,0,0,.9,0,.1,1);continue}
       G.bean(cx+x*s,ty+y*s,an,B.h[i]*s*(me?1.12:1),k,sd,dx/d,dy/d,Math.sin(T*(.8+sd)+sd*60)>.985?1:0,k.pat===10?0:1.22,0,B.pop[i],0,hot*(.4+sd*.6),hot?-.5*hot:0,1)}
     const f=fg;f.save();f.translate(cx+this.ox*s,ty);f.scale(s,s);
     // broth veil and bubbles
     f.fillStyle=mixHex('#d3ece0','#d98a3a',dn).replace('rgb','rgba').replace(')',`,${.13+dn*.1})`);f.beginPath();f.moveTo(-hw,this.water);for(let x=-hw;x<=hw;x+=12)f.lineTo(x,this.water+Math.sin(x*.05+T*3)*(1+this.temp*.5));f.lineTo(hw,D-this.cr);f.quadraticCurveTo(hw,D,hw-this.cr,D);f.lineTo(-hw+this.cr,D);f.quadraticCurveTo(-hw,D,-hw,D-this.cr);f.fill();
     f.strokeStyle='rgba(255,255,255,.75)';f.lineWidth=1.6;for(const b of this.bub){f.beginPath();f.arc(b[0]+Math.sin(b[1]*.08)*4,b[1],b[2],0,TAU);f.stroke()}
     for(const q of this.steam){f.fillStyle=`rgba(255,255,255,${.2*(1-q[2])})`;f.beginPath();f.arc(q[0]+Math.sin(q[1]*.02)*18,q[1],q[3]*(1+q[2]*1.6),0,TAU);f.fill()}
+    if(this.ck)kitchen.draw(f);
     f.restore();
     if(!this.sand&&B.n){const x=(P.x[0]+P.x[1])/2,y=(P.y[0]+P.y[1])/2,h=B.h[0];if(B.pop[0]<.5)drawAcc(f,S.bean.id,cx+x*s,ty+y*s,Math.atan2(P.y[1]-P.y[0],P.x[1]-P.x[0]),h*s*1.12,T);you(cx+x*s,ty+(y-h*1.2)*s)}
     // spoon
@@ -1224,8 +1263,212 @@ const pot={
   }
 };
 
+/* ============================================================ cook mode */
+// speed: how fast it cooks. warn: printed on the ticket, and true.
+const COOKS={
+  black:[1,'Nothing. It’s a black bean. It has this handled.'],
+  pinto:[1,'Scorches half again as fast. It did tell you.'],
+  lima:[.88,'Big, and slow to cook. It says it’s “arriving.”'],
+  tepary:[.88,'Cooks slowly, out of principle.'],
+  runner:[.88,'Enormous. Takes its time for the cameras.'],
+  nuna:[1,'Pops at a rolling boil. Popped beans don’t count.'],
+  navy:[1.1,'Cooks quickly. Foams like the sea it has never seen.'],
+  jacob:[.95,'Slightly slow. Keeps stopping to graze.'],
+  cranberry:[1,'Do not add it to sauce. It’s so tired.']
+};
+const WHO=[
+  ['Table 4','Table 4 has been here since Tuesday. They’ve started naming the breadsticks.'],
+  ['a wedding','The couple met over beans. The families did not, and there have been words.'],
+  ['the mayor','The mayor ran on beans. The mayor would now like to see some.'],
+  ['a night bus','Forty people are on a bus outside with the engine running. They only stopped for this.'],
+  ['your mother','She says it’s fine if you’re busy. It isn’t fine.'],
+  ['a food critic','The critic has one star left and doesn’t know who to give it to.'],
+  ['Gary','Gary is a worm. He’s paying in cash and we aren’t asking.'],
+  ['a man from Texas','He says they aren’t for chili. He says it twice, without being asked.'],
+  ['Denise','The gardener is cooking for Denise tonight. By which we mean you are.']
+];
+let CK=null;
+function newOrder(n,last){
+  const id=pick(Object.keys(COOKS).filter(k=>k!==last&&!(n===1&&(k==='nuna'||k==='pinto')))),b=BY[id],who=pick(WHO.filter(w=>!CK||w!==CK.who));
+  const name={navy:'Navy Beans',lima:'Lima Beans',pinto:'Pinto Beans',tepary:'Tepary Beans',black:'Black Beans',runner:'Scarlet Runners',nuna:'Nuña Beans',cranberry:'Cranberry Beans',jacob:'Jacob’s Cattle'}[id];
+  // sized to the pot, so a phone gets a smaller dinner
+  const hw=clamp(W/clamp((H-300)/480,.5,1.7)/2-34,150,410),area=hw*2*340,fill=Math.min(.27+n*.015,.36);
+  const need=Math.max(20,Math.round(Math.min(430,area/470*fill*save.many/LOOK[id].size**1.6)/5)*5);
+  return{n,id,name,who,need,extra:Math.ceil(need*.06),bag:Math.max(10,Math.round(need*.03)*5),tank:Math.max(77,n<6?106-n*4:86-(n-5)*1.5)/COOKS[id][0]};
+}
+const kitchen={
+  start(o){
+    Object.assign(this,{o,gas:o.tank,bag:o.bag,lit:false,out:false,foam:0,ice:[],cat:null,wind:0,next:0,deck:[],mis:0,ready:0,inPot:0,imp:0,spilt:0,tick:0,said:{},pin:0});
+    pot.queue=Array(o.need+o.extra).fill(o.id);portrait($('#ckFace'),o.id,{scale:1.15});
+    pot.say(`${o.need} ${o.name}, for ${o.who[0]}. Turn up the heat to start. The gas is all you get.`,7);this.count();this.bars();
+  },
+  once(k){return this.said[k]?false:this.said[k]=true},
+  // gas per second: gentle until a boil, then quite rude
+  rate(h){return h>0?.25+h*.13+Math.max(0,h-5)**2*.07:this.lit?.12:0},
+  setHeat(h){pot.heat=h;$('#heat').value=h;$('#heatName').textContent=HEATN[Math.round(h)]},
+  warm(dt){const want=this.out||this.gas<=0?0:Math.max(0,pot.heat-(this.ice.length?2.5:0));pot.temp=lerp(pot.temp,want,Math.min(1,dt*.42))},
+  // steady pour: too fast and they knock each other over the rim
+  pour(dt){this.pin+=dt*Math.min(75,Math.max(26,pot.hw/4.6)/LOOK[this.o.id].size);const n=this.pin|0;this.pin-=n;return n},
+  isOut(i){return Math.abs((P.x[i*2]+P.x[i*2+1])/2-pot.ox)>pot.hw+9},
+  count(){
+    let r=0,n=0,m=0,sp=0,d=0;const id=this.o.id;
+    for(let i=0;i<B.n;i++){const own=B.k[i].id===id;if(this.isOut(i)){if(own)sp++;continue}if(!own){m++;continue}n++;d+=B.d[i];if(B.d[i]>=100&&!B.pop[i])r++}
+    this.ready=r;this.inPot=n;this.imp=m;this.spilt=sp;pot.done=n?d/n:0;
+  },
+  // each impostor still in the pot sends five beans back
+  score(){return Math.max(0,this.ready-this.imp*5)},
+  bars(){
+    const o=this.o,set=(id,t,v,low,now,max)=>{const e=$('#ck'+id);e.querySelector('b').textContent=t;e.querySelector('i').style.width=clamp(v*100,0,100)+'%';e.classList.toggle('low',!!low);const b=e.querySelector('.bar');b.setAttribute('aria-valuenow',Math.round(now));b.setAttribute('aria-valuemax',Math.round(max));b.setAttribute('aria-valuetext',t)};
+    const sc=this.score(),secs=Math.ceil(this.gas/(this.rate(pot.heat)||1));
+    set('Ready',`${sc}/${o.need}`,sc/o.need,this.imp,sc,o.need);
+    set('In',this.inPot,this.inPot/(o.need+o.extra),!pot.queue.length&&this.inPot<o.need,this.inPot,o.need+o.extra);
+    set('Gas',pot.heat>0?secs+' s':Math.round(this.gas/o.tank*100)+'%',this.gas/o.tank,this.gas/o.tank<.2,this.gas/o.tank*100,100);
+    $('#gDone').style.width=pot.done+'%';$('#gBurn').style.width=pot.burn+'%';$('#bServe').textContent=sc>=o.need?'Serve':'Serve early';
+    const a=$('#bAdd');a.disabled=this.bag<=0;a.textContent=this.bag>0?`Add 5 (${this.bag} spare)`:'Bag is empty';
+    const f=$('#bFix'),t=this.out?'Relight stove':this.cat&&!this.cat.shoo&&!this.cat.hit?'Shoo the cat':this.imp?`Fish out (${this.imp})`:this.spilt?`Rescue spilled (${this.spilt})`:'';
+    f.disabled=!t;f.textContent=t||'Nothing’s wrong';
+  },
+  addBeans(){if(this.bag<=0||pot.over)return;for(let i=0;i<5;i++)pot.queue.push(this.o.id);this.bag-=5;pot.temp*=.96;SFX.plop();this.bars()},
+  relight(){this.out=false;tone(90,.35,'sawtooth',.1,320);pot.say(pick(['It’s lit. Everyone act natural.','The flame is back. It won’t discuss where it went.']),3)},
+  shoo(){this.cat.shoo=true;SFX.boing();pot.say('The cat leaves, as though it had been about to.',3.5)},
+  fish(i){pot.rm(i);SFX.pop();this.count();if(!this.imp)pot.say('That’s all of them. The pot is legally beans again.',3.5)},
+  rescue(i,q=0){const a=i*2,x=rnd(-.4,.4)*pot.hw,L=B.L[i]/2;P.x[a]=P.px[a]=x-L;P.x[a+1]=P.px[a+1]=x+L;P.y[a]=P.y[a+1]=P.py[a]=P.py[a+1]=-60-q*36;if(this.once('five'))pot.say('Back in the pot. The five-second rule is a rule, and it says five seconds.',4)},
+  fix(){
+    if(pot.over)return;
+    if(this.out)this.relight();else if(this.cat&&!this.cat.shoo&&!this.cat.hit)this.shoo();
+    else if(this.imp){for(let i=B.n-1;i>=0;i--)if(B.k[i].id!==this.o.id&&!this.isOut(i)){this.fish(i);break}}
+    else{let q=6;for(let i=0;i<B.n&&q;i++)if(B.k[i].id===this.o.id&&this.isOut(i)){this.rescue(i,q);q--}SFX.plop()}
+    this.count();this.bars();
+  },
+  tap(mx,my){
+    const s=pot.scale,x=(mx-pot.cx)/s,y=(my-pot.top)/s;
+    if(this.cat&&!this.cat.shoo&&!this.cat.hit&&Math.abs(x-this.cat.x)<95&&y>pot.D-85)return this.shoo();
+    let best=-1,bd=Math.max(30,26/s);
+    for(let i=0;i<B.n;i++)if(B.k[i].id!==this.o.id){const d=Math.hypot((P.x[i*2]+P.x[i*2+1])/2-x,(P.y[i*2]+P.y[i*2+1])/2-y);if(d<bd){bd=d;best=i}}
+    if(best>=0)return this.fish(best);
+    if(Math.abs(x-pot.ox)>pot.hw+9){let n=0;for(let i=0;i<B.n;i++)if(B.k[i].id===this.o.id&&this.isOut(i)&&Math.hypot(P.x[i*2]-x,P.y[i*2]-y)<65){this.rescue(i,n);n++}if(n)SFX.plop()}
+  },
+  /* the adverse effects */
+  mishap(){
+    if(!this.deck.length)this.deck=shuffle(['draft','guest','cat','ice']);
+    const m=this.deck.pop();this.mis++;SFX.bad();
+    if(m==='draft'){this.out=true;this.wind=2.2;pot.say('Someone opened a window. The flame is out, and the gas is still running. Relight it.',6)}
+    if(m==='guest'){const k=pick(['pebble','chickpea','coffee','jelly','soy','fava'].filter(k=>k!=='pebble'||this.o.id!=='navy')),n=3+Math.min(3,this.o.n>>1);for(let i=0;i<n;i++)this.addImp(k);
+      pot.say({pebble:'A neighbor leaned in and “seasoned” it. Those are pebbles.',chickpea:'Chickpeas have walked in as if they had a reservation.',coffee:'Someone has set down their coffee. In the beans. As beans.',jelly:'Jelly beans are in the pot. They say they’re with you.',soy:'Soybeans have arrived to talk about oil.',fava:'Some favas got in. They’re bigger than you remember.'}[k]+' Fish them out. Each one left costs you five beans.',7)}
+    if(m==='cat'){this.cat={x:-(W/pot.scale/2+110),hit:false,shoo:false};pot.say('A cat is on the stove. It’s heading for the knob.',5)}
+    if(m==='ice'){for(let i=0;i<7;i++)this.ice.push({x:rnd(-.8,.8)*pot.hw,y:-rnd(120,300),v:0,l:1,a:R()*TAU,s:rnd(17,25)});pot.temp*=.62;pot.say('A roommate thought the beans looked hot. That’s ice. Stir to melt it.',6)}
+  },
+  addImp(k){pot.add(k,rnd(-.6,.6)*pot.hw,-rnd(120,260),undefined,3)},
+  boilOver(){
+    this.foam=0;this.out=true;this.mis++;for(let q=0;q<4;q++)pot.erupt((q%2?1:-1)*rnd(.55,.92)*pot.hw,rnd(8,11));
+    pot.temp*=.7;SFX.bad();SFX.rattle();pot.say('It boiled over and put out the flame. Relight it, rescue the runaways, and maybe apologize.',6);
+  },
+  update(dt,Te){
+    const o=this.o;if(pot.heat>0&&!this.lit){this.lit=true;this.next=rnd(12,15);tone(90,.35,'sawtooth',.1,320)}
+    // nothing rolls off the stove in Cook, so every spilled bean can be rescued
+    const eg=Math.max(pot.hw+36,W/pot.scale/2-18);for(let i=0;i<B.n*2;i++)if(Math.abs(P.x[i])>eg)P.x[i]=P.px[i]=Math.sign(P.x[i])*eg;
+    // gas
+    const was=this.gas;this.gas=Math.max(0,this.gas-this.rate(pot.heat)*dt);
+    // cooking, bean by bean: lower is hotter, so stirring evens things out
+    const hot=clamp((Te-2)/3,0,1)*1.5+clamp((Te-5)/4,0,1)*.9,sp=COOKS[o.id][0];
+    if(hot>0)for(let i=0;i<B.n;i++){if(this.isOut(i))continue;const y=P.y[i*2];if(y<0)continue;B.d[i]=Math.min(100,B.d[i]+hot*sp*(y<pot.water?.6:.8+.4*y/pot.D)*(.93+.14*B.seed[i])*dt)}
+    // scorching
+    let b=-2;if(Te>7.2)b=(Te-6.6)*1.7;if(Te>3&&pot.sinceStir>7)b=Math.max(b,0)+3;pot.burn=clamp(pot.burn+b*dt*(o.id==='pinto'&&b>0?1.5:1),0,100);
+    // foam
+    let f=pot.sinceStir<.4?-26:-9;if(Te>6.6)f+=9+(Te-6.6)*9*(o.id==='navy'?1.6:1);else if(o.id==='navy'&&Te>5.6)f+=14;
+    this.foam=clamp(this.foam+f*dt,0,100);if(this.foam>=100)this.boilOver();
+    // ice
+    for(const c of this.ice){const fl=pot.water+Math.sin(T*2.4+c.a)*3;if(c.y<fl-4&&!c.w){c.v+=1500*dt;c.y=Math.min(fl,c.y+c.v*dt);if(c.y>=fl-4){c.w=1;SFX.plop()}}else{c.y=fl;c.l-=dt*(.04+Te*.012+(pot.sinceStir<.4?.25:0))}}
+    this.ice=this.ice.filter(c=>c.l>0);
+    // cat
+    const c=this.cat;if(c){const edge=W/pot.scale/2+130;if(c.shoo)c.x-=dt*760;else c.x+=dt*(edge/3.4);
+      if(!c.hit&&!c.shoo&&c.x>=0){c.hit=true;this.setHeat(10);SFX.boing();pot.say('The cat stepped on the knob. You’re cooking on Regret. Turn it down.',6)}
+      if(Math.abs(c.x)>edge)this.cat=null}
+    this.wind=Math.max(0,this.wind-dt);
+    // trouble keeps its own calendar, but waits its turn
+    if(this.lit&&!this.out&&!this.cat&&!this.imp&&!this.ice.length&&(this.next-=dt)<=0&&this.gas>8){this.mishap();this.next=rnd(12,16)-Math.min(4,o.n*.5)}
+    this.count();
+    // remarks
+    const G0=this.gas/o.tank,sc=this.score();
+    if(this.gas<10&&this.lit&&(this.tick-=dt)<=0){this.tick=1;tone(720,.05,'square',.05)}
+    if(this.foam>45){if(pot.capT<3&&!this.warned){this.warned=true;pot.say('It’s foaming. Turn it down or stir, before it leaves.',4)}}else if(this.foam<15)this.warned=false;
+    if(pot.capT<0){
+      if(sc>=o.need&&this.once('done'))pot.say('That’s the full order, and it’s ready. Serve it before something else happens.',8);
+      else if(!this.lit&&this.once('cold')){pot.say('The beans are in. They’re cold. The heat is on the left.',6)}
+      else if(pot.sinceStir>6&&Te>3&&this.once('stick'))pot.say('Something is sticking. Drag the spoon through, or press Stir.');
+      else if(!pot.queue.length&&this.inPot<o.need&&this.once('short'))pot.say(`You’re ${o.need-this.inPot} short. Rescue the ones on the stove, or add spares.`,6);
+      else if(G0<.25&&this.once('low'))pot.say('The gas is low. The beans have noticed you noticing.');
+      else if(pot.done>50&&this.once('half'))pot.say('About halfway. Beans that are ready close their eyes and smile.');
+      else if(Te>7.4&&this.once('hot'))pot.say('A boil is faster, but it drinks the gas. A simmer goes further.');
+    }
+    this.uiT=(this.uiT||0)-dt;if(this.uiT<=0){this.uiT=.12;this.bars()}
+    if(pot.burn>=100)return this.finish('burn');
+    if(was>0&&this.gas<=0)this.finish('gas');
+  },
+  finish(why){
+    if(pot.over)return;pot.over=true;this.count();this.bars();$('#bFix').disabled=$('#bAdd').disabled=true;const o=this.o,sc=this.score(),win=why!=='burn'&&sc>=o.need;
+    if(why==='gas')pot.say('The gas is out.',9);
+    const left=Math.round(this.gas/o.tank*100),raw=this.inPot-this.ready,popd=B.pop.slice(0,B.n).reduce((a,v,i)=>a+(v>0&&!this.isOut(i)),0),fresh=win&&o.n>save.cook;if(win){save.cook=Math.max(save.cook,o.n);persist()}
+    let t,x;
+    if(win){[t,x]=why==='gas'?['Just in Time','The flame went out and the last bean went soft in the same second. You’ll tell people you planned it.']:left>=25?['Order Up','Every bean is tender and there’s gas to spare. The kitchen is quiet. You don’t trust it.']:pick([['Order Up',`${o.need} beans, all of them cooked, all of them beans. In this business, that’s both of the things.`],['Order Up','The plate comes back clean. There’s a note on it, but it’s only sauce.']]);}
+    else if(why==='burn')[t,x]=['Refried, Once','It burned to the bottom, and the bottom is part of it now. You could mash it and use a confident voice.'];
+    else if(this.ready>=o.need)[t,x]=['Sent Back',`The beans were perfect. ${this.imp===1?'One of them wasn’t a bean':this.imp+' of them weren’t beans'}. The table found out by chewing.`];
+    else if(this.inPot<o.need)[t,x]=['A Short Order',`They asked for ${o.need} and you had ${this.inPot} left in the pot. The rest are living on the stove, with opinions.`];
+    else if(popd>raw/2)[t,x]=['Popcorn, Technically',`${popd} of the beans popped, and popped beans don’t count. They’re thrilled. The table is confused, but eating.`];
+    else [t,x]=why==='gas'?['Out of Gas',`${raw===1?'One bean was':raw+' beans were'} still raw when the flame went out. You served it anyway, as “rustic.”`]:['Served Early',`${raw===1?'One bean wasn’t':raw+' beans weren’t'} ready, and there was still gas in the tank. The crunch was heard outside.`];
+    const res={t,x,win,fresh,left,rows:[['Order',`${o.need} ${o.name}`],['Beans ready',this.ready],...(this.imp?[['Impostors served',`${this.imp}, costing ${this.imp*5} beans`]]:[]),['Gas left',left+'%'],['Mishaps',this.mis],['Highest order served',save.cook||'None yet']]};
+    const me=++runId;setTimeout(()=>{if(me===runId)cookCard(res)},why==='gas'?1300:500);
+  },
+  draw(f){
+    const hw=pot.hw,D=pot.D,wl=pot.water;
+    // foam
+    if(this.foam>2){const h=this.foam*1.02,top=wl-h,o=top<0?14:0;f.fillStyle='rgba(255,248,226,.93)';f.beginPath();f.rect(-hw,Math.max(top,0),hw*2,wl-Math.max(top,0)+5);if(top<0)f.rect(-hw-o,top,hw*2+o*2,-top);f.fill();
+      const n=Math.round(hw/13);for(let i=0;i<=n;i++){const x=lerp(-hw-o+12,hw+o-12,i/n),r=13+5*Math.sin(i*2.7+T*2);f.beginPath();f.arc(x,top+3*Math.sin(T*3+i*1.7),r,0,TAU);f.fill()}
+      f.strokeStyle='rgba(190,140,70,.45)';f.lineWidth=1.5;for(let i=0;i<n;i++){f.beginPath();f.arc(-hw+20+(i*97%(hw*2-40)),top+8+(i*41%Math.max(6,h)),4+i%4*1.5,0,TAU);f.stroke()}}
+    // ice
+    for(const c of this.ice){const s=c.s*(.45+.55*c.l);f.save();f.translate(c.x,c.y);f.rotate(c.a+Math.sin(T+c.a)*.15);f.fillStyle='rgba(214,243,255,.88)';f.strokeStyle='#5fa9cc';f.lineWidth=2.5;f.beginPath();f.roundRect(-s,-s,s*2,s*2,6);f.fill();f.stroke();f.strokeStyle='#fff';f.lineWidth=3;f.beginPath();f.moveTo(-s*.55,s*.1);f.lineTo(-s*.55,-s*.55);f.lineTo(0,-s*.55);f.stroke();f.restore()}
+    // impostors get a ring, so you can find them
+    const pu=calm?0:Math.sin(T*6)*2.5;for(let i=0;i<B.n;i++)if(B.k[i].id!==this.o.id&&!this.isOut(i)){const x=(P.x[i*2]+P.x[i*2+1])/2,y=(P.y[i*2]+P.y[i*2+1])/2,r=B.h[i]+7+pu;for(const[w,c]of[[7,'#1b1830'],[3.5,'#ffc933']]){f.strokeStyle=c;f.lineWidth=w;f.beginPath();f.arc(x,y,r,0,TAU);f.stroke()}}
+    // wind
+    if(this.wind>0){f.strokeStyle=`rgba(255,255,255,${Math.min(1,this.wind)*.85})`;f.lineWidth=5;f.lineCap='round';for(let i=0;i<6;i++){const x=-hw*1.4+((2.2-this.wind)*900+i*170)%(hw*2.8),y=D-20+(i*37%60)-i*22;f.beginPath();f.moveTo(x,y);f.bezierCurveTo(x+40,y-14,x+70,y+14,x+120,y);f.stroke()}f.lineCap='butt'}
+    if(this.cat)this.drawCat(f,this.cat);
+  },
+  drawCat(f,c){
+    const y=pot.D+46,st=c.shoo?22:9,q=T*st,sit=0;f.save();f.translate(c.x,y);if(c.shoo)f.scale(-1,1);
+    f.lineCap='round';f.lineJoin='round';f.strokeStyle=f.fillStyle='#2b2740';
+    f.lineWidth=11;f.beginPath();f.moveTo(-52,-58);f.bezierCurveTo(-92,-62,-74,-112,-98,-118+Math.sin(T*3)*7);f.stroke();
+    f.lineWidth=12;for(const[x,p]of[[-42,0],[-26,PI],[30,PI*.5],[44,PI*1.5]]){const sw=Math.sin(q+p)*9;f.beginPath();f.moveTo(x,-40);f.lineTo(x+sw,-7-Math.max(0,Math.cos(q+p))*7);f.stroke()}
+    f.beginPath();f.ellipse(0,-52,60,25,0,0,TAU);f.fill();
+    const hy=-80+Math.sin(q)*1.5;f.beginPath();f.arc(62,hy,27,0,TAU);f.fill();
+    for(const s of[-1,1]){f.beginPath();f.moveTo(62+s*24,hy-8);f.lineTo(62+s*21,hy-42);f.lineTo(62+s*3,hy-23);f.closePath();f.fill()}
+    f.fillStyle='#ffc933';for(const s of[-1,1]){f.beginPath();f.ellipse(65+s*10,hy-3,6.5,c.shoo?7.5:5,0,0,TAU);f.fill()}
+    f.fillStyle='#14111f';for(const s of[-1,1]){f.beginPath();f.ellipse(67+s*10,hy-3,1.9,4.6,0,0,TAU);f.fill()}
+    f.fillStyle='#ff9ec4';f.beginPath();f.moveTo(61,hy+6);f.lineTo(71,hy+6);f.lineTo(66,hy+11);f.fill();
+    f.strokeStyle='#d5efe6';f.lineWidth=1.4;for(const s of[-1,1])for(const k of[-3,3]){f.beginPath();f.moveTo(66+s*9,hy+9);f.lineTo(66+s*31,hy+8+k);f.stroke()}
+    f.restore();
+  }
+};
+// one card does both jobs: the order going in, and the verdict coming out
+async function cookCard(res){
+  const me=++runId,o=CK;hush();
+  await wipe(()=>{
+    if(me!==runId)return;S=null;show('cook');setScene('cookcard',res&&res.win?endScene:raysScene);$('#cook .report').scrollTop=0;const b=BY[o.id];
+    portrait($('#ckPic'),o.id,{y:.56,lid:res&&res.win?.42:0,a:res&&!res.win?.14:-.08});$('#cook .pic').style.background=b.band;$('#ckPic').style.background=`color-mix(in srgb, ${b.band} 22%, #fff)`;$('#ckBean').textContent=o.name;
+    $('#ckTag').textContent=res?(res.win?(res.fresh?'New personal best':`Order ${o.n} served`):`Order ${o.n} not served`):`Order ${o.n}`;
+    $('#ckTitle').textContent=res?res.t:`${o.need} ${o.name}`;$('#ckText').textContent=res?res.x:o.who[1];
+    const rows=res?res.rows:[['For',o.who[0][0].toUpperCase()+o.who[0].slice(1)],['Gas',`About ${Math.round(o.tank/kitchen.rate(5))} seconds at a simmer`],['Spare beans',o.bag+' in the bag'],['Watch out for',COOKS[o.id][1]]];
+    $('#ckStats').replaceChildren(...rows.flatMap(([a,v])=>{const t=document.createElement('dt'),d=document.createElement('dd');t.textContent=a;d.textContent=v;return[t,d]}));
+    $('#ckHint').textContent=res?'':'Get the whole order cooked before the gas runs out. More heat cooks faster, but uses far more gas. Keep stirring, and expect interruptions.';
+    const g=$('#bCkGo');g.textContent=res?(res.win?'Next order':'Try this order again'):'To the stove';
+    g.onclick=()=>{SFX.click();if(!res)return cookStart();if(res.win)CK=newOrder(o.n+1,o.id);cookCard()};
+    if(res){res.win?SFX.fanfare():SFX.bad();if(res.win&&save.gas)setTimeout(SFX.toot,1500)}speak($('#ckTitle').textContent+'. '+$('#ckText').textContent);
+  });
+  if(me===runId)$('#ckTitle').focus({preventScroll:true});
+}
+async function cookStart(){const me=++runId;hush();await wipe(()=>{if(me!==runId)return;S=null;show('pot');setScene('cook',pot,'cook');hud()})}
+
 /* ============================================================ scene: ending rain */
-const endScene={L:[],enter(){const k=LOOK[S?S.bean.id:'pinto'];this.L=Array.from({length:Math.round(clamp(W/16,24,80))},()=>[R()*W,R()*H,rnd(12,30),rnd(30,90),R()*TAU,rnd(-1,1),R(),R()<.6?k:LOOK[pick(REAL)]])},
+const endScene={L:[],enter(){const k=LOOK[S?S.bean.id:CK?CK.id:'pinto'];this.L=Array.from({length:Math.round(clamp(W/16,24,80))},()=>[R()*W,R()*H,rnd(12,30),rnd(30,90),R()*TAU,rnd(-1,1),R(),R()<.6?k:LOOK[pick(REAL)]])},
   update(dt){if(calm)return;for(const b of this.L){b[1]+=b[3]*dt;b[4]+=b[5]*dt;if(b[1]>H+40){b[1]=-40;b[0]=R()*W}}},
   draw(){rays('#f7bd2d','#ffca45',W/2,H*.5,.04);for(const b of this.L)G.bean(b[0],b[1],b[4],b[2],b[7],b[6],(W/2-b[0])/W*2,(H/2-b[1])/H*2,0,1,0,0,.6,0,0,1)}};
 
@@ -1297,12 +1540,13 @@ function dex(){
 /* ============================================================ controls */
 const on=(s,f)=>$(s).addEventListener('click',()=>{SFX.click();f()});
 on('#bPlay',goSelect);on('#bAgain',goSelect);on('#bDex',dex);on('#bDex2',dex);on('#bSet',()=>$('#dSet').showModal());
+on('#bCook',()=>{CK=newOrder(1);cookCard()});$('#bAdd').onclick=()=>kitchen.addBeans();$('#bFix').onclick=()=>kitchen.fix();
 on('#bPot',async()=>{runId++;await wipe(()=>{S=null;show('pot');setScene('sand',pot,true);hud()})});
 $$('[data-home]').forEach(b=>b.onclick=()=>{SFX.click();goHome()});$$('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $$('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
 $('#bReject').onclick=()=>sortScene.rejectZone();
 $('#heat').oninput=e=>{pot.heat=+e.target.value;$('#heatName').textContent=HEATN[Math.round(pot.heat)]};
-on('#bStir',()=>pot.auto=2.7);$('#bShake').onclick=()=>{pot.shake=.9;SFX.rattle()};on('#bServe',()=>pot.finish());
+on('#bStir',()=>pot.auto=2.7);$('#bShake').onclick=()=>{pot.shake=.9;if(pot.ck){pot.sinceStir=0;kitchen.foam=Math.max(0,kitchen.foam-35)}SFX.rattle()};on('#bServe',()=>pot.finish());
 on('#bGrav',()=>{const g=[1,.17,0,-.5],i=(g.indexOf(pot.grav)+1)%4;pot.grav=g[i];$('#bGrav').textContent='Gravity: '+['Earth','Moon','None','Resigned'][i]});
 on('#bDrain',()=>{B.n=0;pot.queue=[];pot.say('The pot is empty. It’s very clean, and a little sad.')});$('#bBoom').onclick=()=>pot.boom();
 {const pb=$('#bPour');pb.addEventListener('pointerdown',()=>pot.pour=true);for(const e of['pointerup','pointercancel','blur'])addEventListener(e,()=>pot.pour=false);
@@ -1312,10 +1556,10 @@ const chk=(s,k)=>{const e=$(s);e.checked=save[k];e.onchange=()=>{save[k]=e.check
 chk('#sSound','sound');chk('#sMusic','music');chk('#sVoice','voice');chk('#sf5','gas');
 $('#sMany').value=String(save.many);$('#sMany').onchange=e=>{save.many=+e.target.value;persist()};
 {let armed=false;$('#bErase').onclick=e=>{if(!armed){armed=true;e.target.textContent='Really?';setTimeout(()=>{armed=false;e.target.textContent='Erase'},3000);return}
-  Object.assign(save,{beans:{},ends:{},caught:{},seen:[],runs:0,jelly:false});persist();armed=false;e.target.textContent='Erased'}}
+  Object.assign(save,{beans:{},ends:{},caught:{},seen:[],runs:0,jelly:false,cook:0});persist();armed=false;e.target.textContent='Erased'}}
 
 console.log('%cYou’ve opened the console. The beans can see you.','font:16px Georgia;color:#1fa596');
-window.beanSim={save,EVENTS,VERBS,ENDS,BEANS,perked,early,pot,life,sortScene,B,P,get S(){return S},
+window.beanSim={kitchen,newOrder,cookCard,cookStart,get CK(){return CK},set CK(v){CK=v},save,EVENTS,VERBS,ENDS,BEANS,perked,early,pot,life,sortScene,B,P,get S(){return S},
   jump(where,id='pinto'){runId++;S=newState(id);if(where==='pot'){show('pot');setScene('pot',pot,false)}else if(where==='sort'){show('sort');setScene('sort',sortScene)}else{show('life');setScene(where,life,where)}hud()},end(e,id){S=S||newState(id||'pinto');finishRun(e)}};
 
 resize();show('title');resize();setScene('title',titleScene);requestAnimationFrame(frame);
