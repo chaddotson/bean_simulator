@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bean Simulator</title>
+<meta name="description" content="The most realistic bean experience currently permitted.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 19C3 9 11 4 19 6s11 9 9 15-7 6-9 3-5-4-8-1-6 1-7-4z' fill='%23b0203f'/><circle cx='13' cy='13' r='3.4' fill='%23fff'/><circle cx='21' cy='14' r='3.4' fill='%23fff'/><circle cx='14' cy='14' r='1.6'/><circle cx='22' cy='15' r='1.6'/></svg>">
+<style>
+:root{
+  --ink:#1b1830; --leaf:#0d3f3a; --leaf2:#14554d; --teal:#1fa596; --teal2:#27b3a3;
+  --corn:#ffc933; --corn-d:#c98a00; --chili:#d9302c; --chili-d:#8f1518; --paper:#fbfdf8; --mist:#d5efe6;
+  --display:"Cooper Black","Cooper Std Black","Cooper Std","Bookman Old Style","Arial Black",system-ui,sans-serif;
+  --body:"Gill Sans","Gill Sans MT","Trebuchet MS",Verdana,sans-serif;
+  --narr:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--teal);color:var(--ink);font:17px/1.4 var(--body)}
+canvas.layer{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hit{position:fixed;inset:0;touch-action:none}
+#wipe{pointer-events:none;z-index:50;display:none}
+.screen{position:fixed;inset:0;display:none;z-index:5;pointer-events:none;
+  padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.screen.on{display:flex}
+.screen button,.screen input,.screen select,.screen .grab{pointer-events:auto}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--display);font-weight:900;line-height:1.08;text-wrap:balance}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 6px #fff}
+.btn{border:0;border-radius:999px;background:var(--corn);color:var(--ink);padding:.6em 1.35em;font-weight:700;
+  box-shadow:0 4px 0 var(--corn-d);transition:transform .08s,box-shadow .08s;white-space:nowrap}
+.btn:hover{transform:translateY(-1px);box-shadow:0 5px 0 var(--corn-d)}
+.btn:active{transform:translateY(4px);box-shadow:0 0 0 var(--corn-d)}
+.btn.big{font:900 1.55rem/1 var(--display);padding:.7em 1.5em}
+.btn.alt{background:var(--paper);box-shadow:0 4px 0 #9cc7ba}
+.btn.alt:hover{box-shadow:0 5px 0 #9cc7ba}.btn.alt:active{box-shadow:none}
+.btn.red{background:var(--chili);color:#fff;box-shadow:0 4px 0 var(--chili-d)}
+.btn.red:hover{box-shadow:0 5px 0 var(--chili-d)}.btn.red:active{box-shadow:none}
+.btn[disabled]{opacity:.5;cursor:default;transform:none}
+
+/* title */
+#title{flex-direction:column;align-items:center;justify-content:flex-end;gap:16px;text-align:center;padding-bottom:6vh}
+#title .tag{font:italic 1.25rem/1.35 var(--narr);color:#06302b;max-width:32em;font-weight:600}
+#title .row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+#title .fine{font-size:.85rem;color:#06302b;max-width:44em}
+
+/* select */
+#select{flex-direction:column;gap:14px;padding-bottom:0}
+#select header{display:flex;gap:16px;align-items:center;justify-content:space-between;max-width:1180px;width:100%;margin:0 auto}
+#select h2{font-size:clamp(1.5rem,4vw,2.4rem);color:#fff;text-shadow:0 3px 0 #0a4c46}
+.rack{pointer-events:auto;overflow-y:auto;flex:1;width:100%;max-width:1200px;margin:0 auto;padding:6px 8px 40px;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:18px;align-content:start;grid-auto-rows:max-content}
+.packet{border:0;padding:0;text-align:left;background:var(--paper);border-radius:6px 6px 10px 10px;overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 5px 0 rgba(6,48,43,.55);transition:transform .15s}
+.packet:hover{transform:translateY(-5px) rotate(-.7deg)}
+.packet .top{padding:12px 14px 10px;color:#fff}
+.packet .top b{display:block;font:900 1.3rem/1.05 var(--display)}
+.packet .top i{font:italic .86rem/1.2 var(--narr);opacity:.95}
+.packet canvas{flex:none;width:100%;height:160px;object-fit:contain;display:block}
+.packet .txt{padding:10px 14px 14px;font-size:.95rem;line-height:1.34;display:flex;flex-direction:column;gap:7px;flex:1 0 auto}
+.packet .txt .from{font-weight:700}
+.packet .txt .perk{margin-top:auto;padding-top:8px;border-top:2px dashed #b9d8ce}
+
+/* hud */
+.hud{display:flex;gap:10px 22px;align-items:center;flex-wrap:wrap;width:100%;max-width:1100px;margin:0 auto;color:#fff;
+  background:rgba(13,63,58,.92);border-radius:16px;padding:9px 12px 10px 18px;pointer-events:auto}
+.hud .where{font:900 1.15rem/1.1 var(--display);min-width:8.2em}
+.hud .where small{display:block;font:600 .85rem/1.3 var(--body);color:var(--mist);font-variant-numeric:tabular-nums}
+.meters{display:flex;gap:18px;flex:1;min-width:240px}
+.meter{flex:1;font-size:.88rem;font-weight:700;position:relative;min-width:0}
+.meter .bar{height:12px;border-radius:8px;background:#06231f;margin-top:3px;overflow:hidden}
+.meter .bar i{display:block;height:100%;width:50%;border-radius:8px;transition:width .6s cubic-bezier(.2,1.4,.4,1)}
+.meter.low .bar{box-shadow:0 0 0 2px #ff8d7d}
+.meter .dl{position:absolute;right:0;top:0;font-weight:800;opacity:0}
+.meter .dl.go{animation:dl 2.6s both}
+@keyframes dl{0%{opacity:0;transform:translateY(8px)}12%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
+.hud .quit{background:none;border:2px solid #5fa295;color:#fff;border-radius:99px;padding:.25em .9em;font-weight:700;margin-left:auto}
+.hud .quit:hover{background:#1b6a60}
+
+/* narration panel */
+#life{flex-direction:column;justify-content:space-between}
+.panel{width:100%;max-width:780px;margin:0 auto;background:rgba(13,63,58,.95);color:#fff;border-radius:22px;padding:18px 22px 20px;pointer-events:auto}
+.panel .say{font:1.24rem/1.42 var(--narr);min-height:2.84em;text-wrap:pretty}
+.panel .say .ghost{opacity:0}
+.choices{display:flex;flex-direction:column;gap:8px;margin-top:12px;min-height:50px}
+.choices.verbs{flex-direction:row;flex-wrap:wrap}
+.choice{border:0;background:var(--paper);color:var(--ink);border-radius:999px;padding:.55em 1.2em;text-align:left;font-weight:700;position:relative;overflow:hidden;
+  box-shadow:0 3px 0 #82b5a6;transition:transform .08s,background .12s}
+.choices.verbs .choice,.choice.go{flex:1;text-align:center;background:var(--corn);box-shadow:0 3px 0 var(--corn-d);min-width:9em}
+.choice:hover{background:#fff0bd}.choices.verbs .choice:hover,.choice.go:hover{background:#ffd75f}
+.choice:active{transform:translateY(3px);box-shadow:none}
+.choice .fill{position:absolute;inset:0;background:var(--chili);opacity:.55;transform:scaleX(0);transform-origin:left}
+.choice span{position:relative}
+.choice{user-select:none;-webkit-user-select:none;touch-action:manipulation}
+
+/* sorting + pot */
+#sort,#pot{flex-direction:column;justify-content:space-between;gap:10px}
+.cap{pointer-events:none;margin:0 auto;max-width:660px;text-align:center;background:var(--paper);border-radius:18px;padding:9px 20px;font:1.12rem/1.35 var(--narr);
+  min-height:2.6em;display:grid;place-items:center;text-wrap:balance}
+.stackT{display:flex;flex-direction:column;gap:10px}
+.dock{width:100%;max-width:980px;margin:0 auto;background:rgba(13,63,58,.95);border-radius:20px;padding:12px 16px;color:#fff;pointer-events:auto;
+  display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:center}
+.dock label{font-weight:700;font-size:.95rem}
+.dock .g{flex:1 1 130px;max-width:230px}
+.dock .g .bar{height:14px;border-radius:9px;background:#06231f;overflow:hidden;margin-top:3px}
+.dock .g .bar i{display:block;height:100%;width:0;border-radius:9px}
+.dock input[type=range]{width:100%;accent-color:var(--corn);height:24px;margin:0;display:block}
+.dock .heat{flex:2 1 220px;max-width:340px}
+.dock .heat output{float:right;color:var(--corn)}
+.dock select{font:inherit;font-weight:700;border-radius:99px;border:0;padding:.5em .8em;background:var(--paper);color:var(--ink)}
+.story-only,.sand-only{display:contents}
+.sand .story-only{display:none}.story .sand-only{display:none}
+
+/* end */
+#end{align-items:center;justify-content:center}
+.report{pointer-events:auto;background:var(--paper);width:min(880px,100%);max-height:100%;overflow:auto;border-radius:14px;display:grid;grid-template-columns:minmax(220px,38%) 1fr;box-shadow:0 8px 0 rgba(6,48,43,.5)}
+.report .pic{background:var(--chili);display:flex;flex-direction:column;color:#fff;padding:20px;text-align:center;align-items:center;justify-content:center;gap:8px}
+.report .pic canvas{width:100%;max-width:270px;aspect-ratio:1;border-radius:14px}
+.report .pic b{font:900 1.35rem/1.1 var(--display)}
+.report .body{padding:26px 28px;display:flex;flex-direction:column;gap:14px}
+.report h2{font-size:clamp(1.7rem,4.4vw,2.6rem);color:var(--chili-d)}
+.report .story{font:1.16rem/1.45 var(--narr)}
+.report dl{display:grid;grid-template-columns:1fr auto;gap:4px 16px;margin:0;font-size:.98rem;border-block:2px dashed #b9d8ce;padding:10px 0}
+.report dt{color:#3c4a55}.report dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.report .btn.alt{background:var(--mist)}
+.report .row{display:flex;flex-wrap:wrap;gap:10px 12px}
+
+/* dialogs */
+dialog{border:0;border-radius:18px;padding:0;width:min(960px,94vw);max-height:90vh;color:var(--ink);background:var(--paper)}
+dialog::backdrop{background:rgba(6,35,31,.72)}
+dialog .hd{position:sticky;top:0;background:var(--leaf);color:#fff;padding:14px 22px;display:flex;justify-content:space-between;align-items:center;gap:14px;z-index:2}
+dialog .hd h2{font-size:1.6rem}
+dialog .in{padding:20px 22px 28px}
+dialog h3{font-size:1.25rem;margin:22px 0 10px}dialog h3:first-child{margin-top:0}
+.dex{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px 22px}
+.dex .it{display:flex;gap:12px;align-items:flex-start;font-size:.95rem;line-height:1.35}
+.dex canvas{width:88px;height:74px;flex:none;border-radius:12px;background:var(--mist)}
+.dex .it b{font-family:var(--display);font-size:1.05rem}
+.dex .no{opacity:.72}
+.set{display:grid;grid-template-columns:1fr auto;gap:12px 20px;align-items:center;max-width:620px}
+.set small{display:block;color:#44545c}
+.set select,.set input{font:inherit}
+.set select{padding:.35em .6em;border-radius:8px;border:2px solid #9cc7ba;background:#fff;max-width:44vw}
+.set input[type=checkbox]{width:26px;height:26px;accent-color:var(--leaf2)}
+#nogl{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:30px;z-index:99;background:var(--teal);font:1.3rem/1.5 var(--narr)}
+
+@media (max-width:720px){
+  .hud{padding:8px 10px 9px 14px;gap:7px 12px}
+  .hud .where{flex:1}.meters{order:3;flex-basis:100%;gap:12px}
+  .panel{padding:14px 16px 16px}.panel .say{font-size:1.1rem}
+  .choice{padding:.5em 1em;font-size:.98rem}
+  .choices.verbs .choice{min-width:8em}
+  .rack{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:12px}
+  .packet canvas{height:120px}.packet .top b{font-size:1.12rem}
+  #title .btn.alt{padding:.55em 1em}#title .row{gap:9px}
+  .packet .txt{font-size:.88rem;padding:9px 11px 12px}.packet .top{padding:10px 11px 8px}
+  .report{grid-template-columns:1fr}.report .pic{padding:12px}.report .pic canvas{max-width:150px}.report .body{padding:18px}
+  .dock{padding:10px 12px;gap:8px 12px}.dock .btn{padding:.5em 1em}
+  .cap{font-size:1rem}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<canvas id="bg" class="layer"></canvas>
+<canvas id="gl" class="layer"></canvas>
+<canvas id="fg" class="layer"></canvas>
+<div id="hit"></div>
+
+<main>
+<section id="title" class="screen">
+  <h1 class="sr">Bean Simulator</h1>
+  <p class="tag">The most realistic bean experience currently permitted.</p>
+  <div class="row"><button class="btn big" id="bPlay">Be a bean</button></div>
+  <div class="row">
+    <button class="btn alt" id="bPot">Just the pot</button>
+    <button class="btn alt" id="bDex">Beandex</button>
+    <button class="btn alt" id="bSet">Settings</button>
+  </div>
+  <p class="fine">Featuring beans of the Americas. No beans were consulted.</p>
+</section>
+
+<section id="select" class="screen">
+  <header><h2>Choose your bean</h2><button class="btn alt" data-home>Back</button></header>
+  <div class="rack" id="rack"></div>
+</section>
+
+<section id="life" class="screen">
+  <div class="hud" data-hud></div>
+  <div class="panel">
+    <p class="say" id="say" aria-hidden="true"></p><p class="sr" id="live" aria-live="polite"></p>
+    <div class="choices" id="choices"></div>
+  </div>
+</section>
+
+<section id="sort" class="screen">
+  <div class="stackT"><div class="hud" data-hud></div><p class="cap" id="sortCap" aria-live="polite"></p></div>
+  <div class="dock"><span id="sortCount"></span><button class="btn red" id="bReject">Reject bean under lamp</button></div>
+</section>
+
+<section id="pot" class="screen story">
+  <div class="stackT"><div class="hud" data-hud></div><p class="cap" id="potCap" aria-live="polite"></p></div>
+  <div class="dock">
+    <div class="heat"><label for="heat">Heat <output id="heatName"></output></label><input id="heat" type="range" min="0" max="10" step="0.5" value="0"></div>
+    <span class="story-only">
+      <div class="g"><label>Doneness</label><div class="bar"><i id="gDone" style="background:var(--corn)"></i></div></div>
+      <div class="g"><label>Scorching</label><div class="bar"><i id="gBurn" style="background:#ff6a4d"></i></div></div>
+    </span>
+    <span class="sand-only">
+      <label class="sr" for="pourKind">Bean to pour</label><select id="pourKind"></select>
+      <button class="btn" id="bPour">Pour</button>
+    </span>
+    <button class="btn alt" id="bStir">Stir</button>
+    <button class="btn alt" id="bShake">Shake</button>
+    <span class="sand-only">
+      <button class="btn alt" id="bGrav">Gravity: Earth</button>
+      <button class="btn alt" id="bDrain">Empty</button>
+      <button class="btn red" id="bBoom">Regret</button>
+    </span>
+    <span class="story-only"><button class="btn" id="bServe">Serve</button></span>
+  </div>
+</section>
+
+<section id="end" class="screen">
+  <article class="report">
+    <div class="pic"><canvas id="endPic" width="540" height="540"></canvas><b id="endBean"></b><span id="endNew"></span></div>
+    <div class="body">
+      <h2 id="endTitle" tabindex="-1"></h2><p class="story" id="endText"></p><dl id="endStats"></dl>
+      <div class="row"><button class="btn" id="bAgain">Be another bean</button><button class="btn alt" id="bDex2">Beandex</button><button class="btn alt" data-home>Title</button></div>
+    </div>
+  </article>
+</section>
+</main>
+
+<dialog id="dDex" aria-labeledby="dexH"><div class="hd"><h2 id="dexH">The Beandex</h2><button class="btn" data-close>Close</button></div><div class="in" id="dexIn"></div></dialog>
+<dialog id="dSet" aria-labeledby="setH"><div class="hd"><h2 id="setH">Settings</h2><button class="btn" data-close>Close</button></div>
+  <div class="in"><div class="set">
+    <label for="sSound">Sound</label><input type="checkbox" id="sSound">
+    <label for="sMusic">Music<small>A small amount of plucking.</small></label><input type="checkbox" id="sMusic">
+    <label for="sVoice">Narrator voice<small>Your computer reads it aloud. It has not rehearsed.</small></label><input type="checkbox" id="sVoice">
+    <label for="sMany">Beans per pot</label><select id="sMany"><option value="1">Reasonable</option><option value="1.6">Unreasonable</option></select>
+    <label for="sf1">Bean quality</label><select id="sf1"><option>Low</option><option>Medium</option><option selected>Legume</option></select>
+    <label for="sf2">Difficulty</label><select id="sf2"><option>Bean</option></select>
+    <label for="sf3">Motion blur<small>Beans do not qualify.</small></label><input type="checkbox" id="sf3" disabled>
+    <label for="sf4">Ray-traced gravy<small>Requires gravy.</small></label><input type="checkbox" id="sf4" disabled>
+    <label for="sf5">Consequences<small>Digestive.</small></label><input type="checkbox" id="sf5">
+    <span>Erase all progress<small>The beans will not remember you. They barely do now.</small></span><button class="btn red" id="bErase">Erase</button>
+  </div></div></dialog>
+<canvas id="wipe" class="layer"></canvas>
+<div id="nogl"><p>Bean Simulator needs WebGL 2 to render its beans.<br>Without it, we could only describe them to you.<br>They are oval.</p></div>
+
+<script>
+(()=>{'use strict';
+/* ============================================================ utilities */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const R=Math.random, PI=Math.PI, TAU=PI*2;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, rnd=(a,b)=>a+R()*(b-a);
+const pick=a=>a[R()*a.length|0], ease=t=>t<.5?2*t*t:1-2*(1-t)*(1-t);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const mixHex=(a,b,t)=>{const x=hex(a),y=hex(b);return `rgb(${x.map((v,i)=>Math.round(lerp(v,y[i],t)*255)).join()})`};
+
+const SAVE='beansim.v1';
+let save={beans:{},ends:{},caught:{},seen:[],runs:0,jelly:false,sound:true,music:true,voice:false,many:1,gas:false};
+try{Object.assign(save,JSON.parse(localStorage.getItem(SAVE)||'{}'))}catch(e){}
+const persist=()=>{try{localStorage.setItem(SAVE,JSON.stringify(save))}catch(e){}};
+
+/* ============================================================ the beans */
+// look: A,B colours, pat pattern, w plumpness, bend, size
+const LOOK={
+  tepary:{A:'#cf9142',B:'#7f4a1c',pat:1,w:.6,bend:.33,size:.82},
+  nuna:{A:'#f6eddc',B:'#b3263a',pat:5,w:.78,bend:.08,size:1},
+  lima:{A:'#dbe6ae',B:'#b4c678',pat:0,w:.64,bend:.36,size:1.3},
+  runner:{A:'#b660bd',B:'#2a1233',pat:4,w:.56,bend:.33,size:1.3},
+  black:{A:'#2d2939',B:'#1a1722',pat:0,w:.57,bend:.32,size:.92},
+  pinto:{A:'#e6bd94',B:'#8f4f2e',pat:1,w:.58,bend:.32,size:1},
+  navy:{A:'#f8f4e8',B:'#d8cfb8',pat:0,w:.72,bend:.1,size:.78},
+  jacob:{A:'#fbf5ec',B:'#7c1f2b',pat:3,w:.55,bend:.35,size:1.15},
+  cranberry:{A:'#eecbb2',B:'#b0203f',pat:2,w:.6,bend:.34,size:1.1},
+  jelly:{A:'#ff4f9a',B:'#ffffff',pat:8,w:.57,bend:.36,size:1.05},
+  chickpea:{A:'#e8c27a',B:'#b98a43',pat:6,w:.92,bend:0,size:.76},
+  fava:{A:'#9db35c',B:'#6e8238',pat:0,w:.72,bend:.1,size:1.5},
+  coffee:{A:'#6a3b25',B:'#241009',pat:7,w:.68,bend:0,size:.88},
+  cacao:{A:'#85492b',B:'#4c2616',pat:4,w:.52,bend:0,size:1.2},
+  vanilla:{A:'#43261b',B:'#22120c',pat:2,w:.13,bend:.25,size:2},
+  blackeye:{A:'#f3e6c4',B:'#1c1720',pat:9,w:.64,bend:.35,size:.86},
+  soy:{A:'#ecd99a',B:'#c7ad62',pat:0,w:.86,bend:0,size:.72},
+  pebble:{A:'#949ca1',B:'#6b7278',pat:10,w:.74,bend:0,size:1}
+};
+for(const k in LOOK){LOOK[k].a=hex(LOOK[k].A);LOOK[k].b=hex(LOOK[k].B);LOOK[k].id=k}
+
+const BEANS=[
+ {id:'pinto',name:'Pinto',latin:'Phaseolus vulgaris',from:'Mexico & US Southwest',band:'#a8512a',brow:-.3,mouth:-.25,acc:'helmet',start:[55,50,68],
+  bio:'Has heard about refrying. Wears a helmet.',perk:'Starts very bean. Scorches early.',
+  fact:'“Pinto” is Spanish for “painted.” The spots vanish when cooked, and nobody has told the pinto.'},
+ {id:'black',name:'Black Bean',latin:'Phaseolus vulgaris',from:'Mesoamerica',band:'#2d2939',brow:0,mouth:.12,acc:'shades',start:[52,72,52],
+  bio:'Effortlessly cool. Has never once been in a hurry.',perk:'Starts with extra Dignity.',
+  fact:'Also sold as the “turtle bean.” No turtle has commented.'},
+ {id:'lima',name:'Lima',latin:'Phaseolus lunatus',from:'The Andes, via Peru',band:'#5c7a21',brow:0,mouth:.5,acc:'bow',start:[58,58,50],
+  bio:'Knows what you said about it. Thriving anyway.',perk:'Loses only half as much Dignity.',
+  fact:'Named after Lima, Peru, and pronounced differently. Large limas were domesticated in the Andes; small ones, separately, in Mesoamerica.'},
+ {id:'tepary',name:'Tepary',latin:'Phaseolus acutifolius',from:'Sonoran Desert',band:'#b0701d',brow:.45,mouth:-.2,acc:'ranger',start:[38,60,58],
+  bio:'Survivalist. Considers rain a character flaw.',perk:'Dries out slowly. Insulted by water.',
+  fact:'Grown for thousands of years by the Tohono O’odham and their neighbors. It can make a crop on a rain or two. Given too much water, it mostly grows leaves.'},
+ {id:'runner',name:'Scarlet Runner',latin:'Phaseolus coccineus',from:'Mexican & Central American highlands',band:'#c4232f',brow:0,mouth:.6,acc:'flower',start:[55,60,50],
+  bio:'Climber. Influencer. Forty bees follow it.',perk:'Dignity swings half again as hard.',
+  fact:'Its red flowers draw hummingbirds. It is often planted purely to be looked at, which it calls “the work.”'},
+ {id:'nuna',name:'Nuña',latin:'Phaseolus vulgaris',from:'Andes of Peru & Bolivia',band:'#8e1c38',brow:-.55,mouth:-.35,acc:'sweat',start:[55,46,58],
+  bio:'Pops when heated. Thinks about this constantly.',perk:'May go off in the pot.',
+  fact:'A real popping bean. Toasted, it bursts open and tastes a bit like peanuts. People high in the Andes have made it for ages, partly because it takes less fuel than boiling.'},
+ {id:'navy',name:'Navy',latin:'Phaseolus vulgaris',from:'US Great Lakes, by way of the Americas',band:'#27468f',brow:.15,mouth:0,acc:'sailor',start:[60,56,52],
+  bio:'Has never seen the sea. Will not be taking questions.',perk:'Absorbs water with enthusiasm.',
+  fact:'Named for its long service in US Navy kitchens. It is white. The confusion is ongoing.'},
+ {id:'jacob',name:'Jacob’s Cattle',latin:'Phaseolus vulgaris',from:'New England & Maritime Canada',band:'#7c1f2b',brow:0,mouth:.2,acc:'horns',start:[55,55,34],
+  bio:'Believes it is a cow. Has not been shown a cow.',perk:'Low Beanness. Learns it fast.',
+  fact:'Also called the trout bean. That makes two animals it is not.'},
+ {id:'cranberry',name:'Cranberry',latin:'Phaseolus vulgaris',from:'Colombia',band:'#a01c3b',brow:.3,mouth:-.4,acc:'tag',start:[55,44,58],
+  bio:'Not a cranberry. Tired.',perk:'Hard to talk out of being a bean.',
+  fact:'Known in Colombia as cargamanto and in Italy as borlotti. Those are both better names, and it knows.'},
+ {id:'jelly',name:'Jelly Bean',latin:'Phaseolus “normalis”',from:'“The Americas”',band:'#d42a78',brow:-.15,mouth:.7,acc:'stache',start:[45,62,24],locked:true,
+  bio:'A normal bean. Please stop asking.',perk:'Not a bean. Dissolves.',
+  fact:'Contains sugar, starch, and confectioner’s glaze. At time of printing, remains at large.'}
+];
+const BY=Object.fromEntries(BEANS.map(b=>[b.id,b]));
+const NOT={
+  chickpea:['Chickpea','Chickpea. Lovely person. Wrong genus.','From the Middle East. Also goes by garbanzo, which is suspicious.'],
+  fava:['Fava','Fava. A bean in every language except taxonomy.','Actually a vetch, from around the Mediterranean.'],
+  coffee:['Coffee','Coffee. The seed of a cherry. Extremely alert about it.','From Ethiopia. Resigned before we could ask it to leave.'],
+  cacao:['Cacao','Cacao. Local, beloved, and not a bean.','From the Americas, at least. A seed from a pod on a tree trunk.'],
+  vanilla:['Vanilla','Vanilla. It’s an orchid. It hoped you wouldn’t bring that up.','From Mexico. The least plain thing in this entire game.'],
+  blackeye:['Black-Eyed Pea','Black-eyed pea. A pea by name, a bean by looks, a cowpea by paperwork.','From West Africa. Three identities, all of them delicious.'],
+  soy:['Soybean','Soybean. “Bean” is right there in the name. So is “soy.”','From East Asia. Left early for a meeting about oil.'],
+  jelly:['Jelly Bean','Jelly Bean. Its papers are in crayon.','You caught it. It is now playable, against advice.'],
+  pebble:['Pebble','A pebble. He says nothing. He was never going to.','This is why you pick over your beans.']
+};
+const REAL=['tepary','nuna','lima','runner','black','pinto','navy','jacob','cranberry'];
+
+/* ============================================================ script */
+const NAMES=['Kevin'];
+const VERBS={
+ soil:[
+  {t:'Wait',d:[-3,0,5],r:['You wait. It’s going well.','You wait. Somewhere, a clock is impressed.','You wait. This is most of the game.']},
+  {t:'Wait harder',hold:1,d:[-5,-4,10],r:['You wait so hard that a nearby root asks if you’re all right.','You wait harder. Something in you shifts. It may have been gas.','You strain. You are still here, but more so.']},
+  {t:'Consider the sun',d:[-2,8,-3],r:['You consider the sun. It has not considered you.','You’ve never seen the sun. You decide you’d be good at it.','You picture the sun as a large, warm bean. This is wrong, but it helps.']}],
+ vine:[
+  {t:'Grow',d:[-7,1,8],r:['You grow an inch. You were hoping someone would mark it on a doorframe.','You grow. It makes no sound, which feels like a missed opportunity.','You are taller now. The view is still beans.']},
+  {t:'Grow sideways',d:[-4,8,-3],r:['You grow sideways. The botanist writes “hm.”','You grow sideways. Up is where they expect you.','You go left. It’s a statement. No one has asked what about.']},
+  {t:'Drink',d:[13,-3,1],r:['You drink through your feet. You’re not proud of it.','You drink. The soil says you’re cut off.','You take a long sip of dirt water. Notes of dirt.']}],
+ pod:[
+  {t:'Sit there',d:[-3,1,5],r:['You sit there. A natural.','You sit there. Kevin also sits there. It becomes a competition.','You sit there with the confidence of something that can’t do anything else.']},
+  {t:'Sit there professionally',d:[-4,9,0],r:['You sit there professionally. You’ve added it to your résumé.','You sit up straight. You’re curved, so it doesn’t show.','You circle back on sitting there. Alignment is reached.']},
+  {t:'Press against Kevin',d:[8,-6,4],r:['You press against Kevin. He’s damp. Now you are too.','You press against Kevin. He says “hey, bud.” You regret everything.','You lean on Kevin. Kevin leans back. This is a pod now, legally.']}]
+};
+const INTRO={
+ soil:b=>`This is you. You’re ${b.id==='jelly'?'a “bean”':/^[aeiou]/i.test(b.name)?'an '+b.name:'a '+b.name+(/bean/i.test(b.name)?'':' bean')}. You are underground, where things are going about as well as they look.`,
+ vine:()=>'You’ve come up. The sky is larger than advertised, and nobody has explained the blue.',
+ pod:()=>'You are now inside a pod with four roommates. How this happened is between you and a bee. One roommate is named Kevin.'
+};
+// d = [moisture, dignity, beanness]
+const EVENTS=[
+ {id:'worm',s:'soil',t:'A worm passes through. He does not say excuse me.',c:[
+  ['Introduce yourself','His name is Gary. He has five hearts and none of them are in this.',[0,-4,8]],
+  ['Pretend to be a pebble','Flawless. Gary is fooled. For a moment, so are you.',[0,9,-13]],
+  ['Ask about the surface','“Bright,” says the worm, and leaves. It’s the longest review he’s ever given.',[3,3,4]]]},
+ {id:'rain',s:'soil',t:'It’s raining. The water is coming down here specifically to see you. This is the closest you’ve had to a social life.',c:[
+  ['Absorb it','You take in twice your weight. No one says anything, but everyone saw.',[20,-5,4]],
+  ['Absorb it politely','You leave some for the others. There are no others. It was still nice of you.',[11,7,0]],
+  ['Refuse on principle','You couldn’t say what the principle is, but you’re holding it very firmly.',[-9,12,-3]]]},
+ {id:'pebble',s:'soil',t:'The pebble next to you has been silent for eleven days.',c:[
+  ['Also be silent','You are now in a staring contest with a mineral. It has no eyes. You’re losing.',[-3,-9,3]],
+  ['Tell it your dreams','You want to be a burrito. The pebble doesn’t laugh, which you’ll remember.',[0,-3,13]],
+  ['Name it','You name it Doug. The pebble accepts this the way it accepts everything.',[0,8,-2]]]},
+ {id:'nitro',s:'soil',t:'Some bacteria would like to move into your roots. They’re offering nitrogen and no references.',c:[
+  ['Sign the lease','You are now fixing nitrogen. It wasn’t broken, but it’s good to have a trade.',[-3,-3,15]],
+  ['Ask for references','They produce a clover. The clover cries while talking about them.',[0,6,7]],
+  ['Live alone','You have your space. It’s the size of you.',[0,8,-10]]]},
+ {id:'dog',s:'soil',t:'Something above you is digging. It has four paws and no plan.',c:[
+  ['Hold still','The dog buries a tennis ball on top of you. You live in a duplex now.',[4,-7,3]],
+  ['Smell unappetizing','You give it everything. The dog rolls in you.',[-2,-13,6]],
+  ['Be dug up','You see the sun for four seconds. It’s fine. You’re dropped back in and told you’re a good boy.',[-13,10,2]]]},
+ {id:'upside',s:'soil',t:'It occurs to you that you were planted upside down.',c:[
+  ['Rotate','It takes six days. At the end, nobody claps, because nobody has hands.',[-7,9,2]],
+  ['Insist everyone else is upside down','You make a strong case. The pebble is rattled.',[0,7,-6]],
+  ['Grow down and see','You meet Gary again. Neither of you mentions it.',[5,-8,6]]]},
+ {id:'peas',s:'soil',t:'You learn that the little sign above you says PEAS.',c:[
+  ['File a complaint','Complaints go to the gardener’s hat. The hat is reviewing it.',[0,5,8]],
+  ['Be a pea. It’s easier','You go rounder. You go quiet. You hate how good you are at it.',[3,2,-20]],
+  ['Grow extremely bean-like, out of spite','Spite turns out to be a complete fertilizer.',[-8,2,16]]]},
+ {id:'radio',s:'soil',t:'Somebody has left a radio in the garden. They say plants respond to music. It’s the farm report.',c:[
+  ['Listen for your name','Soybeans are up two cents. You clap for them, internally, through your teeth, which you don’t have.',[0,-6,7]],
+  ['Wait for the chorus','There is no chorus. There are hog futures.',[-4,-3,3]],
+  ['Respond to the music','You respond. Science will never know.',[0,9,0]]]},
+
+ {id:'corn',s:'vine',t:'A corn stalk offers to hold you up. Squash has already taken the floor. Your three families have done it this way for a very long time.',c:[
+  ['Climb the corn','You wrap around the corn four times. The corn says this is what it’s for.',[0,-2,15]],
+  ['Climb the corn, and thank it','“Don’t mention it,” says the corn, who will be mentioning it.',[0,8,7]],
+  ['Stand on your own','You’re a vine. You lie down with tremendous independence.',[0,-13,-4]]]},
+ {id:'deer',s:'vine',t:'A deer is looking at you the way you look at sunlight.',c:[
+  ['Look delicious, as a bluff','The deer calls it. You lose two leaves and the high ground.',[-11,-8,4]],
+  ['Pretend to be a thistle','You bristle. The deer apologizes to the wrong plant.',[0,6,-11]],
+  ['Maintain eye contact','You have no eyes out here, so it’s unclear how you won. The deer leaves town.',[0,13,2]]]},
+ {id:'humm',s:'vine',t:'A hummingbird is at your flower, vibrating with either urgency or taxes.',c:[
+  ['Offer nectar','It drinks, says ninety words in one second, and is gone. You think you’re married.',[-9,3,11]],
+  ['Ask it to slow down','It can’t. It has never been able to. You’ve upset it.',[0,-9,4]],
+  ['Charge admission','It pays in pollen. You can’t spend this anywhere, but you feel like a business.',[-3,11,-1]]]},
+ {id:'light',s:'vine',t:'Your first leaf has opened. You can eat light now. Take a moment.',c:[
+  ['Eat light','It tastes like nothing, but bright.',[-5,4,10]],
+  ['Save some for later','You’ve misunderstood light.',[-3,-11,3]],
+  ['Brag to the mushrooms','They don’t know what light is. You explain it for an hour. It was cruel, and it felt great.',[0,9,-4]]]},
+ {id:'aphid',s:'vine',t:'Forty aphids have arrived. They’ve brought forty more aphids.',c:[
+  ['Host graciously','They drink all your sap and leave you a review. Four stars. “Bean was damp.”',[-15,7,3]],
+  ['Call a ladybug','The ladybug handles it. You don’t ask how. You do hear how.',[0,-3,8]],
+  ['Taste bad','You think about failure until it reaches your stems. The aphids leave in groups.',[0,-10,5]]]},
+ {id:'denise',s:'vine',t:'The gardener has started talking to you. It’s mostly about Denise.',c:[
+  ['Listen','Denise sounds like a lot. You’re told you’re a very good listener. You’re a bean.',[3,9,-2]],
+  ['Take Denise’s side','You wilt slightly, to make the point. The gardener waters you. Denise would have done it Tuesday.',[14,-5,0]],
+  ['Grow noticeably','The gardener stops mid-sentence. “Denise never did that,” they whisper.',[-6,5,10]]]},
+ {id:'wind',s:'vine',t:'There’s a strong wind. The tomato cage is gone. The tomatoes are taking it badly.',c:[
+  ['Comfort the tomatoes','You tell them you can’t cage a tomato. This is untrue, and they know it.',[-3,6,0]],
+  ['Hold on tighter','You hold on. It’s the only thing you’ve trained for, and you’re excellent.',[-5,3,12]],
+  ['Go with it','You travel eight inches. You’ll be bringing up this trip for the rest of your life.',[-9,9,-3],{dist:8}]]},
+ {id:'dry',s:'vine',t:'It hasn’t rained in two weeks. The soil is cracking, though not jokes.',c:[
+  ['Send a root deeper','You find water, and an old spoon. You keep both.',[9,2,4]],
+  ['Ration','You allow yourself one sip per sunset. You’ve never been thirstier or more interesting.',[-8,12,0]],
+  ['Cry, strategically','You drink the tears. Net water: zero. Net dignity: also down.',[0,-13,3]]]},
+ {id:'jack',s:'vine',t:'A boy named Jack keeps looking at you, and then at the sky.',c:[
+  ['Disappoint him','You stop at seven feet. Jack goes home to a mother and no cow.',[2,-6,5]],
+  ['Grow suspiciously','You reach the gutter. Something up there says “fee.” You reconsider.',[-12,4,16]],
+  ['Ask for a contract','Jack’s people will talk to your people. Your people are dirt.',[0,11,-3]]]},
+
+ {id:'five',s:'pod',t:'There are five of you in this pod. There’s room for four and a half.',c:[
+  ['Make yourself small','You tuck in. Everyone relaxes into the space that used to be your personality.',[-3,-10,5]],
+  ['Make yourself large','You exhale. The pod creaks. Somebody at the far end says “wow, okay.”',[4,7,4]],
+  ['Vote on who’s the half','The vote is four to one. You’re the half.',[0,-14,6]]]},
+ {id:'peaspod',s:'pod',k:1,t:'Kevin has said “we’re like peas in a pod” again.',c:[
+  ['Correct him','You explain the difference for forty minutes. Kevin says “so, like peas.”',[-4,-3,14]],
+  ['Laugh politely','He’s going to say it tomorrow. You’ve done this to yourself.',[0,-7,-5]],
+  ['Stop speaking to Kevin','The pod is four inches long. You manage nine days.',[-3,11,0]]]},
+ {id:'child',s:'pod',t:'You planted yourself, grew, and are now a new bean. So you are, technically, your own child. No one in the pod wants to discuss it.',c:[
+  ['Discuss it','The meeting runs long. You’re proud of yourself, but you expected more.',[-3,9,-5]],
+  ['Don’t discuss it','You don’t discuss it. It sits there with you. It has a middle name.',[0,-3,9]],
+  ['Promise to call on Sundays','You’re right here, but it’s the thought.',[2,7,4]]]},
+ {id:'green',s:'pod',k:1,t:'Somebody is picking green beans. They aren’t looking for you. They’re looking for a younger you.',c:[
+  ['Look mature','You mention a mortgage. The hand moves on.',[-8,9,3]],
+  ['Hide behind a leaf','It’s your own leaf. You’re hiding behind yourself. It works, and you feel seen.',[5,-7,3]],
+  ['Point at Kevin','Kevin is gone. The pod is roomier. You don’t sleep well.',[0,-16,10],{kevin:1}]]},
+ {id:'rattle',s:'pod',t:'The pod is drying out. When the wind blows, you rattle.',c:[
+  ['Rattle','It’s a maraca situation. You’re the best thing in it.',[-9,-2,12]],
+  ['Refuse to rattle','You clench. The silence is extremely noticeable.',[-4,11,-5]],
+  ['Rattle in 7/8','Critically adored. Attended by one moth.',[-10,12,3]]]},
+ {id:'recipe',s:'pod',t:'A recipe blows past. You catch the words “soak overnight.”',c:[
+  ['Look forward to it','You’ve never been invited to anything overnight.',[9,-3,8]],
+  ['Read the rest','It opens with 2,000 words about the author’s autumn in Vermont. You never reach the beans.',[-3,-4,-3]],
+  ['Assume it’s about lentils','It’s a comfort to think so. That’s what lentils are for.',[-2,7,-9]]]},
+ {id:'moon',s:'pod',t:'It’s night, and the pod is quiet. Somewhere, a chickpea is being called a garbanzo.',c:[
+  ['Feel for the chickpea','You feel for the chickpea. The chickpea has never once thought of you.',[3,5,-6]],
+  ['Feel nothing, like a bean','You feel nothing. It’s smooth in there. It goes all the way down.',[-3,0,15]],
+  ['Wonder what you’re called elsewhere','Frijol. Feijão. Poroto. Habichuela. You’re far more famous than you thought, and much less consulted.',[0,10,6]]]},
+ {id:'pink',s:'pod',not:'jelly',t:'There’s a new bean in the pod. It’s bright pink. Its papers say “Beanus normalis.”',c:[
+  ['Welcome it','“Thank you, fellow starch,” it says, too loudly.',[0,5,-6]],
+  ['Ask it a bean question','“What’s your favorite nitrogen?” you say. “Blue,” it says. You let this sit.',[0,3,11]],
+  ['Lick it','Cherry. You tell no one. You think about it at night.',[4,-12,2]]]},
+
+ // one each, just for them
+ {id:'x_tepary',s:'soil',b:'tepary',t:'Someone has watered you. On purpose.',c:[
+  ['Endure it','You come out of it wetter, and with a new enemy.',[9,-6,5]],
+  ['Send it back','You can’t send back water. The desert taught you many things, but never this one.',[5,-2,-2]],
+  ['Grow only leaves, in protest','It’s your oldest trick. They wanted beans. They will get salad.',[4,13,-9]]]},
+ {id:'x_black',s:'soil',b:'black',t:'Gary the worm wants to know how you’re so cool. You’re in dirt.',c:[
+  ['Shrug','You have no shoulders. He understands completely.',[0,13,2]],
+  ['Say “genetics”','You’ve got eleven pairs of chromosomes and you’re wearing every one of them.',[0,5,9]],
+  ['Admit you’re nervous too','Gary is quiet. Then all five of his hearts skip a beat.',[4,-5,7]]]},
+ {id:'x_navy',s:'soil',b:'navy',t:'You can almost hear the ocean. You’re in Michigan.',c:[
+  ['Ask which way it is','Everyone points at a different lake.',[2,-5,4]],
+  ['Salute a puddle','The puddle outranks you. You stay in salute until it evaporates.',[12,-3,3]],
+  ['Go down with the ship','There’s no ship. You’re already down. It’s the most naval you’ve ever felt.',[-4,14,-3]]]},
+ {id:'x_jelly',s:'soil',b:'jelly',t:'The soil asks what you’re made of. Everyone else said “starch.”',c:[
+  ['“Starch”','Nailed it.',[-2,-4,14]],
+  ['“Pectin and secrets”','The soil likes your honesty and begins to dissolve you.',[14,14,-8]],
+  ['“What did the others say?”','“Starch,” says the soil. “Same,” you say. You’re sweating glaze.',[3,-6,9]]]},
+ {id:'x_lima',s:'vine',b:'lima',t:'A child has seen you from across the field and said “ew.”',c:[
+  ['Thrive','You’ve been hated by experts. This is a child.',[0,12,4]],
+  ['Thrive at them','You produce a leaf the exact shape of a shrug.',[-5,8,9]],
+  ['Befriend the corn','You’ve accidentally invented succotash. There’s no undoing it.',[2,-3,14]]]},
+ {id:'x_runner',s:'vine',b:'runner',t:'Your flowers are getting a lot of engagement. It’s mostly bees.',c:[
+  ['Post through it','You open six more flowers. One is just you apologizing.',[-9,-7,9]],
+  ['Ask the bees to subscribe','They already live here. You count it anyway.',[-2,8,2]],
+  ['Take a wellness break','You return after four minutes with a longer vine and an announcement.',[5,6,-4]]]},
+ {id:'x_jacob',s:'vine',b:'jacob',t:'There’s a cow at the fence. Finally. Family.',c:[
+  ['Moo','You can’t. You rustle at it. The cow seems moved, but that’s just its face.',[0,-7,-4]],
+  ['Ask how Jacob is','The cow has never heard of Jacob. You’ll need some time.',[-3,-3,13]],
+  ['Accept that you’re a bean','It’s very quiet for a while. Then you eat some light, and it helps.',[0,3,18]]]},
+ {id:'x_pinto',s:'pod',b:'pinto',t:'Kevin leans in. “You know they don’t just fry you,” he says. “They REfry you.”',c:[
+  ['Ask how many times','“Once,” says Kevin, who’s read about it. “The name’s misleading.” This does not help.',[0,-4,7]],
+  ['Study Spanish','“Refrito” just means “well fried.” You were happier before the scholarship.',[-3,7,8]],
+  ['Faint','You were lying down already, so nobody notices. You finish fainting and get on with it.',[3,-11,3]]]},
+ {id:'x_nuna',s:'pod',b:'nuna',t:'It’s warm today. You feel something inside you that could go off.',c:[
+  ['Breathe','You breathe. It’s mostly carbon dioxide, but it’s yours.',[-3,7,2]],
+  ['Warn the others','“I may go off,” you announce. They form a small gap around you. It’s nice, actually.',[0,-8,6]],
+  ['Practice popping, quietly','“Pop,” you whisper. Kevin screams.',[-3,-4,14]]]},
+ {id:'x_cranberry',s:'pod',b:'cranberry',t:'Somebody near the pod says, “Ooh, cranberry! For the sauce?”',c:[
+  ['Explain','That’s the four-thousandth time. You’ve started doing voices.',[-4,-7,11]],
+  ['Go along with it','You’re now expected at Thanksgiving.',[2,8,-16]],
+  ['Say “borlotti” in a low voice','They back away, holding their hat to their chest.',[0,13,3]]]}
+];
+const NEXT=['Fine.','Noted.','Go on.','As expected.','Proceed, as a bean.','Sure.','Okay.','And then?'];
+
+const ENDS={
+ swamp:['Swamp','You took in all the water, and then the water took in you. You’re now a consistency.','Reach 100 Moisture'],
+ pie:['Pie Weight','You’ve dried out completely. A baker pours you onto a crust so it won’t puff up. You do this every Sunday for thirty years. You never meet the pie.','Run out of Moisture'],
+ beanbag:['Beanbag Chair','With no dignity left to protect, you accept a position in furniture. Someone named Tyler sits down.','Run out of Dignity'],
+ pea:['Legally a Pea','You doubted your beanness for so long that the paperwork caught up. You’ve been moved to the freezer aisle. They call you “petite.”','Run out of Beanness'],
+ escape:['The One That Got Away','You went over the side. You’re behind the stove now, with a grape and a magnet. They’ll find you in six years, when they move. You’ll be doing great.','Leave the pot by any means'],
+ pop:['Popped','It finally happened. Nuña beans pop in dry heat, not in soup, so scientists have ruled it nerves. You feel wonderful. You’re twice the size and somehow a snack.','Go off, as a Nuña'],
+ refried:['Refried','You burned, you were mashed, and now you’re on a plate with a small flag of cheese. You were only ever fried once. No one will correct the menu.','Scorch the pot'],
+ crunchy:['Al Dente','You were served early. There was a crunch, then a silence, then a phone call to a dentist. Doctors ask that you never do this. Beans must be boiled. You won on a technicality.','Serve before you’re done'],
+ candy:['Cherry Soup','The soup is pink. Everyone is polite about it. You dissolve with a smile, having fooled an entire family and at least one botanist.','Simmer the Jelly Bean'],
+ magic:['Magic Bean','You’re so thoroughly bean that someone trades a cow for you in a parking lot. By morning there’s a stalk through the ceiling. Management would like a word, but it’s mostly “fee.”','Finish with towering Beanness'],
+ heirloom:['Heirloom','They took one look at you in the pot and fished you back out. You live in a labeled jar now. People lower their voices near you. You’re unbearable.','Finish with towering Dignity'],
+ broth:['The Broth Itself','Nobody can find you, but everyone says there’s something about the soup. You’re what they’re pointing at with the spoon.','Finish extremely moist'],
+ three:['Three-Bean Salad','An inquiry found that fewer than three of the beans were beans. The salad was still taken to a potluck, and still came home full.','Let impostors into the pot'],
+ burrito:['The Burrito','Moist, dignified, and unmistakably a bean. You’re folded into a warm tortilla like it’s a sleeping bag. You told a pebble about this once.','Finish well-rounded'],
+ chili:['Disputed Chili','You were simmered to perfection in a chili, and a man from Texas sent you back. He says there are no beans in chili. You were right there. He looked you in the eyes.','Finish, broadly speaking'],
+};
+
+/* ============================================================ WebGL bean renderer */
+const VS=`#version 300 es
+layout(location=0) in vec2 c;
+layout(location=1) in vec4 a0;layout(location=2) in vec4 a1;layout(location=3) in vec4 a2;
+layout(location=4) in vec4 a3;layout(location=5) in vec4 a4;layout(location=6) in vec4 a5;
+uniform vec2 res;uniform float dpr;
+out vec2 p;flat out vec4 A,B,C,D,E;flat out vec3 rot;
+void main(){float cs=cos(a0.z),sn=sin(a0.z);p=c*1.42;vec2 l=p*a0.w;
+ vec2 w=vec2(l.x*cs-l.y*sn,l.x*sn+l.y*cs)+a0.xy;
+ gl_Position=vec4(w.x/res.x*2.-1.,1.-w.y/res.y*2.,0.,1.);
+ A=a1;B=a2;C=a3;D=a4;E=a5;rot=vec3(cs,sn,a0.w*dpr);}`;
+const FS=`#version 300 es
+precision highp float;
+in vec2 p;flat in vec4 A,B,C,D,E;flat in vec3 rot;out vec4 o;
+float h(vec2 q){q=fract(q*vec2(123.34,345.45));q+=dot(q,q+34.345);return fract(q.x*q.y);}
+float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
+ return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+void main(){
+ float w=D.x,b=D.y,dry=D.z,pop=D.w,sd=B.w*37.,pat=A.w,aa=1.3/rot.z;
+ vec2 q=p;q.y-=b*(q.x*q.x-.3);
+ vec2 e=vec2(q.x,q.y/w);float en=b>.2?2.7:2.15;float r=pow(pow(abs(e.x),en)+pow(abs(e.y),en),1./en);
+ if(pat>5.5&&pat<6.5){r-=.22*exp(-22.*(q.y*q.y+(q.x-1.)*(q.x-1.)*.9));}
+ if(pat>9.5){r+=.10*(n(p*2.2+sd)-.5);}
+ r+=dry*.035*sin(q.x*15.+sd+3.*sin(q.y*7.));
+ if(pop>0.){float t=atan(p.y,p.x);float lob=1.12+.13*sin(t*5.+sd)+.07*sin(t*9.+sd*2.);r=mix(r,length(p)/lob,pop);}
+ float fw=max(fwidth(r),aa*.7);
+ float body=clamp((1.-r)/fw+.5,0.,1.);
+ vec3 col=A.rgb;vec2 s=q+vec2(sd,sd*.7);float g=n(s*6.);
+ if(pat>.5&&pat<1.5)col=mix(col,B.rgb,smoothstep(.56,.64,n(s*5.5)*.7+n(s*13.)*.3));
+ else if(pat>1.5&&pat<2.5)col=mix(col,B.rgb,smoothstep(.54,.62,n(vec2(q.x*2.6,q.y*13.)+sd)*.75+n(s*9.)*.25));
+ else if(pat>2.5&&pat<3.5){float m=n(q*2.3+sd)*.8+n(q*6.+sd)*.2+q.x*.16;col=mix(col,B.rgb,smoothstep(.5,.535,m));
+  col=mix(col,B.rgb,smoothstep(.75,.79,n(s*10.)));}
+ else if(pat>3.5&&pat<4.5)col=mix(col,B.rgb,smoothstep(.47,.56,n(s*4.2)*.7+n(s*10.)*.3));
+ else if(pat>4.5&&pat<5.5)col=mix(col,B.rgb,smoothstep(-.03,.03,q.x*.8+(n(s*3.)-.5)*.9+.05));
+ else if(pat>5.5&&pat<6.5)col=mix(col,B.rgb,.6*smoothstep(.05,.0,abs(q.y-.1*sin(q.x*3.))));
+ else if(pat>6.5&&pat<7.5)col=mix(col,B.rgb,smoothstep(.08,.03,abs(q.y+.07*sin(q.x*3.4))));
+ else if(pat>8.5&&pat<9.5)col=mix(col,B.rgb,smoothstep(.31,.27,length((p-vec2(0,w*.72))*vec2(1,1.4))));
+ else if(pat>9.5)col=mix(col,B.rgb,smoothstep(.4,.7,n(p*4.+sd)));
+ else col*=.95+.1*g;
+ if(pat<5.5){vec2 hc=p-vec2(0.,w-.3*b-.055);float hl=length(hc*vec2(1.,2.1));
+  col=mix(col,mix(A.rgb,vec3(1.,.97,.9),.62),smoothstep(.15,.12,hl));col=mix(col,A.rgb*.4,smoothstep(.05,.03,hl));}
+ float z=sqrt(max(0.,1.-min(r*r,1.)));
+ vec3 N=normalize(vec3(q.x,q.y/(w*w),z/w+.001));
+ if(pop>0.){vec3 pc=mix(vec3(.99,.95,.84),A.rgb,.12);float bl=n(p*3.5+sd);pc*=.8+.32*bl;col=mix(col,pc,pop*smoothstep(.25,.4,bl+pop*.4));
+  N=normalize(mix(N,vec3(p.x+(bl-.5)*1.4,p.y+(n(p*3.5+sd+9.)-.5)*1.4,z+.3),pop));}
+ vec3 Lw=normalize(vec3(-.42,-.72,.66));
+ vec3 L=vec3(Lw.x*rot.x+Lw.y*rot.y,-Lw.x*rot.y+Lw.y*rot.x,Lw.z);
+ float df=max(dot(N,L),0.);float lum=dot(A.rgb,vec3(.3,.6,.1));
+ float gl=(pat>9.5||pop>.5)?.08:(pat>7.5&&pat<8.5?1.:.62*(1.-dry*.85));
+ float sp=pow(max(dot(N,normalize(L+vec3(0,0,1))),0.),pat>7.5&&pat<8.5?60.:34.);
+ col*=.5+.62*df;col+=gl*sp*.75+vec3(.10,.13,.16)*pow(1.-z,2.)*(.4+.6*step(lum,.25));
+ col=mix(col,vec3(dot(col,vec3(.33)))*vec3(1.,.95,.86),dry*.4);
+ col*=mix(1.,.42,smoothstep(1.-max(.055,1.6*aa),1.,r));
+ float al=body;
+ vec3 ink=lum<.28?vec3(.93,.9,.86):vec3(.1,.08,.14);
+ float eye=C.w;
+ if(eye>0.){
+  if(w>.3){ // mouth
+   float my=.2*w/.62+.02,mx=abs(q.x);
+   if(E.y>.02){float md=length(vec2(q.x/.085,(q.y-my)/(.02+.11*E.y)))-1.;float mm=clamp(-md/max(fwidth(md),.001)+.5,0.,1.);col=mix(col,vec3(.28,.05,.1),mm);}
+   else{float md=abs(q.y-(my-E.x*(mx*mx*7.-.05)))-.017;col=mix(col,ink,clamp(-md/aa+.5,0.,1.)*step(mx,.15));}
+  }
+  vec2 lk=vec2(C.x*rot.x+C.y*rot.y,-C.x*rot.y+C.y*rot.x);
+  for(int i=0;i<2;i++){float sg=i==0?-1.:1.;float er=.165*eye*(i==0?1.+.16*sin(sd):1.-.16*sin(sd));
+   vec2 c=vec2(sg*max(.2,.178*eye),-.11);vec2 v=q-c;float d=length(v)-er;
+   float m=clamp(-d/aa+.5,0.,1.);
+   float ring=clamp(-(d-.028)/aa+.5,0.,1.);
+   col=mix(col,vec3(.1,.08,.14),ring*.85);al=max(al,ring);
+   vec3 ec=vec3(1.)-.12*smoothstep(-.3*er,er,v.y);
+   float pd=length(v-lk*er*.44)-er*.52;ec=mix(ec,vec3(.06,.05,.1),clamp(-pd/aa+.5,0.,1.));
+   ec=mix(ec,vec3(1.),clamp(-(length(v-lk*er*.44+er*.17)-er*.15)/aa+.5,0.,1.));
+   float ld=v.y-(-er+2.*er*C.z);vec3 lc=mix(A.rgb,B.rgb,.15)*.82;ec=mix(ec,lc,clamp(-ld/aa+.5,0.,1.)*step(.01,C.z));
+   col=mix(col,ec,m);
+   if(E.z!=0.){float bd=abs(v.y+er+.075+sg*E.z*v.x)-.024;col=mix(col,ink,clamp(-bd/aa+.5,0.,1.)*step(abs(v.x),er*.95)*step(.01,al));}
+  }
+ }
+ al*=E.w;o=vec4(clamp(col,0.,1.)*al,al);}`;
+const STR=24;
+function makeRenderer(cv,max){
+  const gl=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false});
+  if(!gl)return null;
+  const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
+  const buf=new Float32Array(max*STR);let n=0,w=1,h=1,dpr=1,pr,uR,uD,vb;
+  function init(){
+    pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);
+    if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr);uR=gl.getUniformLocation(pr,'res');uD=gl.getUniformLocation(pr,'dpr');
+    const qb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,qb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+    vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,buf.byteLength,gl.DYNAMIC_DRAW);
+    for(let i=0;i<6;i++){gl.enableVertexAttribArray(i+1);gl.vertexAttribPointer(i+1,4,gl.FLOAT,false,STR*4,i*16);gl.vertexAttribDivisor(i+1,1)}
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  }
+  init();
+  cv.addEventListener('webglcontextlost',e=>e.preventDefault());
+  cv.addEventListener('webglcontextrestored',init);
+  return{cv,
+    size(W,H,d){w=W;h=H;dpr=d;const a=Math.round(W*d),b=Math.round(H*d);if(cv.width!==a||cv.height!==b){cv.width=a;cv.height=b}},
+    // the one true bean call
+    bean(x,y,a,s,k,seed,lx,ly,lid,eye,dry,pop,mouth,open,brow,alpha){
+      if(n>=max)return;let i=n++*STR;
+      buf[i++]=x;buf[i++]=y;buf[i++]=a;buf[i++]=s;
+      buf[i++]=k.a[0];buf[i++]=k.a[1];buf[i++]=k.a[2];buf[i++]=k.pat;
+      buf[i++]=k.b[0];buf[i++]=k.b[1];buf[i++]=k.b[2];buf[i++]=seed;
+      buf[i++]=lx;buf[i++]=ly;buf[i++]=lid;buf[i++]=eye;
+      buf[i++]=k.w;buf[i++]=k.bend;buf[i++]=dry;buf[i++]=pop;
+      buf[i++]=mouth;buf[i++]=open;buf[i++]=brow;buf[i]=alpha;
+    },
+    flush(){
+      gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+      if(n){gl.uniform2f(uR,w,h);gl.uniform1f(uD,dpr);gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferSubData(gl.ARRAY_BUFFER,0,buf,0,n*STR);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n)}
+      n=0;
+    }};
+}
+let G,GP,GW;
+const bgC=$('#bg'),fgC=$('#fg'),bg=bgC.getContext('2d'),fg=fgC.getContext('2d');
+try{G=makeRenderer($('#gl'),2600);GP=makeRenderer(document.createElement('canvas'),4);GW=makeRenderer($('#wipe'),900)}catch(e){console.error(e);G=null}
+if(!G||!GP||!GW){$('#nogl').style.display='grid';return}
+
+/* accessories: drawn in bean units (half-length = 1) */
+const ACC={
+ helmet(c,k,t){c.fillStyle='#ffc933';c.strokeStyle='#8a5b00';c.beginPath();c.ellipse(0,t+.17,.5,.5,0,PI,0);c.closePath();c.fill();c.stroke();
+  c.beginPath();c.roundRect(-.62,t+.12,1.24,.1,.05);c.fill();c.stroke();c.fillStyle='#ffe28a';c.beginPath();c.roundRect(-.07,t-.35,.14,.46,.06);c.fill()},
+ shades(c,k){const y=-.11-.26*k.bend;c.fillStyle='#0b0a12';c.strokeStyle='#8f8aa8';c.lineWidth=.025;
+  c.beginPath();c.moveTo(-.7,y-.13);c.lineTo(.7,y-.13);c.stroke();
+  for(const s of[-1,1]){c.beginPath();c.moveTo(s*.04,y-.15);c.lineTo(s*.47,y-.15);c.quadraticCurveTo(s*.47,y+.17,s*.25,y+.17);c.quadraticCurveTo(s*.05,y+.17,s*.04,y-.15);c.fill();c.stroke()}
+  c.strokeStyle='#e8e6ff';c.lineWidth=.03;for(const s of[-.36,.13]){c.beginPath();c.moveTo(s,y+.03);c.lineTo(s+.12,y-.09);c.stroke()}},
+ bow(c,k){const y=k.w-.3*k.bend+.02;c.fillStyle='#d9302c';c.strokeStyle='#6d0d12';for(const s of[-1,1]){c.beginPath();c.moveTo(0,y);c.lineTo(s*.27,y-.13);c.lineTo(s*.27,y+.13);c.closePath();c.fill();c.stroke()}
+  c.beginPath();c.arc(0,y,.065,0,TAU);c.fill();c.stroke()},
+ ranger(c,k,t){c.fillStyle='#8a6a3a';c.strokeStyle='#40290c';c.beginPath();c.ellipse(0,t+.07,.68,.12,0,0,TAU);c.fill();c.stroke();
+  c.beginPath();c.moveTo(-.34,t+.04);c.quadraticCurveTo(-.32,t-.36,-.1,t-.36);c.quadraticCurveTo(0,t-.28,.1,t-.36);c.quadraticCurveTo(.32,t-.36,.34,t+.04);c.closePath();c.fill();c.stroke();
+  c.fillStyle='#d9302c';c.fillRect(-.335,t-.07,.67,.09)},
+ flower(c,k,t){c.save();c.translate(.42,t+.06);c.fillStyle='#ff3b30';c.strokeStyle='#7e0b0b';for(let i=0;i<5;i++){c.beginPath();c.ellipse(Math.cos(i*TAU/5)*.13,Math.sin(i*TAU/5)*.13,.12,.09,i*TAU/5,0,TAU);c.fill();c.stroke()}c.fillStyle='#ffc933';c.beginPath();c.arc(0,0,.07,0,TAU);c.fill();c.restore()},
+ sweat(c,k,t,T){c.fillStyle='#7fd4ff';c.strokeStyle='#1c6d9c';for(let i=0;i<3;i++){const u=(T*.7+i/3)%1,x=(i===1?-1:1)*(.55+.1*i),y=t+.1+u*.35;c.globalAlpha=1-u;c.beginPath();c.moveTo(x,y-.12);c.quadraticCurveTo(x+.09,y+.03,x,y+.07);c.quadraticCurveTo(x-.09,y+.03,x,y-.12);c.fill();c.stroke()}c.globalAlpha=1},
+ sailor(c,k,t){c.fillStyle='#fff';c.strokeStyle='#27468f';c.beginPath();c.ellipse(0,t-.03,.33,.2,0,PI,0);c.closePath();c.fill();c.stroke();c.beginPath();c.roundRect(-.42,t-.08,.84,.18,.07);c.fill();c.stroke();c.fillStyle='#27468f';c.fillRect(-.42,t+.02,.84,.035)},
+ horns(c,k,t){c.fillStyle='#f0dfb4';c.strokeStyle='#5f4a1c';for(const s of[-1,1]){c.beginPath();c.moveTo(s*.2,t+.05);c.quadraticCurveTo(s*.5,t+.02,s*.46,t-.27);c.quadraticCurveTo(s*.62,t+.12,s*.32,t+.17);c.closePath();c.fill();c.stroke()}
+  const y=k.w-.3*k.bend+.09;c.fillStyle='#ffc933';c.beginPath();c.moveTo(-.09,y-.09);c.lineTo(.09,y-.09);c.lineTo(.13,y+.1);c.lineTo(-.13,y+.1);c.closePath();c.fill();c.stroke()},
+ tag(c,k){c.save();c.translate(.56,.32);c.rotate(-.12);c.fillStyle='#fff';c.strokeStyle='#27468f';c.lineWidth=.02;c.beginPath();c.roundRect(-.3,-.15,.6,.32,.03);c.fill();c.stroke();c.fillStyle='#27468f';c.fillRect(-.3,-.15,.6,.11);
+  c.scale(.01,.01);c.textAlign='center';c.fillStyle='#fff';c.font='bold 8px Arial';c.fillText('HELLO, I’M',0,-6.5);c.fillStyle='#1b1830';c.font='bold 11px Arial';c.fillText('NOT FRUIT',0,9);c.restore()},
+ stache(c,k){const y=.1-.2*k.bend;c.fillStyle='#231512';for(const s of[-1,1]){c.beginPath();c.moveTo(0,y);c.bezierCurveTo(s*.12,y-.1,s*.24,y+.02,s*.36,y-.09);c.bezierCurveTo(s*.32,y+.14,s*.1,y+.14,0,y+.05);c.fill()}}
+};
+function drawAcc(c,id,x,y,a,s,T){
+  const b=BY[id];if(!b||!ACC[b.acc])return;const k=LOOK[id];
+  c.save();c.translate(x,y);c.rotate(a);c.scale(s,s);c.lineWidth=.03;c.lineJoin='round';ACC[b.acc](c,k,-k.w-.3*k.bend,T||0);c.restore();
+}
+function portrait(cv,id,o={}){
+  const W=cv.width,H=cv.height,c=cv.getContext('2d'),b=BY[id]||{brow:0,mouth:0},s=Math.min(W*.36,H*.42)*(o.scale||1)*(id==='vanilla'?1.05:1),y=H*(o.y||.55);
+  GP.size(W,H,1);
+  GP.bean(W/2,y,o.a??-.08,s,LOOK[id],.37,o.lx??.3,o.ly??.35,o.lid||0,id==='pebble'?0:1,o.dry||0,o.pop||0,b.mouth,0,b.brow,1);
+  GP.flush();c.clearRect(0,0,W,H);c.drawImage(GP.cv,0,0);drawAcc(c,id,W/2,y,o.a??-.08,s,.4);
+}
+
+/* ============================================================ sound */
+let AC,master,musicNext=0,mStep=0;
+function audio(){if(AC||!(window.AudioContext||window.webkitAudioContext))return;AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination)}
+addEventListener('pointerdown',()=>{audio();if(AC&&AC.state==='suspended')AC.resume()},true);
+addEventListener('keydown',()=>{audio();if(AC&&AC.state==='suspended')AC.resume()},true);
+function tone(f,dur=.12,type='sine',vol=.2,to=f,at=0){
+  if(!AC||!save.sound||AC.state!=='running')return;const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=type;
+  o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+dur);
+  g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(master);o.start(t);o.stop(t+dur+.02);
+}
+const SFX={
+  blip:()=>tone(rnd(150,185),.045,'triangle',.07),
+  click:()=>tone(420,.06,'triangle',.14,280),
+  boing:()=>{tone(180,.22,'sine',.25,520);tone(260,.18,'triangle',.08,700,.02)},
+  plop:()=>tone(rnd(300,480),.09,'sine',.16,rnd(90,140)),
+  pop:()=>{tone(rnd(500,900),.05,'square',.07,1700);tone(200,.08,'sine',.2,60)},
+  stamp:()=>{tone(120,.12,'square',.14,50);tone(900,.03,'square',.05,200)},
+  bad:()=>{tone(220,.18,'sawtooth',.08,180);tone(165,.3,'sawtooth',.08,120,.16)},
+  rattle:()=>{for(let i=0;i<14;i++)tone(rnd(900,2600),.03,'triangle',.05,rnd(300,600),i*.035+R()*.02)},
+  fanfare:()=>[392,392,523,659,523,784].forEach((f,i)=>tone(f*rnd(.985,1.015),i===5?.7:.16,'sawtooth',.075,f*(i===5?.97:1),i*.15)),
+  toot:()=>{let t=0;for(let i=0;i<22;i++){tone(rnd(68,96)-i*.8,.05,'sawtooth',.16,60,t);t+=rnd(.026,.044)}}
+};
+function music(){
+  if(!AC||!save.sound||!save.music||AC.state!=='running'||document.hidden){musicNext=0;return}
+  if(!musicNext||musicNext<AC.currentTime-.5)musicNext=AC.currentTime+.05;
+  while(musicNext<AC.currentTime+.2){
+    const sc=[0,2,4,7,9,12,14],root=[196,196,261.6,220][(mStep>>4)%4],at=musicNext-AC.currentTime;
+    if(mStep%8===0)tone(root/2,.5,'triangle',.075,root/2,at);
+    if(mStep%8===4)tone(root*.75,.35,'triangle',.05,root*.75,at);
+    if([0,3,6,8,11,14].includes(mStep%16)&&R()<.75){const f=root*2**(pick(sc)/12);tone(f*2,.32,'triangle',.032,f*2,at);tone(f*4,.1,'sine',.012,f*4,at)}
+    mStep++;musicNext+=.19;
+  }
+}
+function speak(t){if(!save.voice||!save.sound||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.9;u.pitch=.7;speechSynthesis.speak(u)}
+const hush=()=>{if(window.speechSynthesis)speechSynthesis.cancel()};
+
+/* ============================================================ frame plumbing */
+let W=1,H=1,DPR=1,T=0,scene=null,sceneName='';
+const mouse={x:0,y:0,down:false,seen:false,vx:0,vy:0};
+function resize(){
+  W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,2);
+  for(const c of[bgC,fgC]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}
+  G.size(W,H,DPR);GW.size(W,H,1);
+  if(scene&&scene.resize)scene.resize();
+}
+const hit=$('#hit');
+addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.seen=true});
+hit.addEventListener('pointerdown',e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.down=true;mouse.seen=true;try{hit.setPointerCapture(e.pointerId)}catch(_){}
+  if(scene&&scene.tap)scene.tap(mouse.x,mouse.y)});
+for(const ev of['pointerup','pointercancel','blur'])addEventListener(ev,()=>mouse.down=false);
+addEventListener('resize',resize);
+
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;T+=dt;
+  bg.setTransform(DPR,0,0,DPR,0,0);fg.setTransform(DPR,0,0,DPR,0,0);fg.clearRect(0,0,W,H);
+  if(scene){scene.update(dt);scene.draw()}
+  G.flush();music();requestAnimationFrame(frame);
+}
+
+/* transition: a landslide of beans */
+let wiping=false;
+function wipe(mid){
+  return new Promise(res=>{
+    if(calm||document.hidden){mid();res();return}
+    if(wiping){mid();res();return}
+    wiping=true;const cv=$('#wipe');cv.style.display='block';GW.size(W,H,1);
+    const cell=Math.max(74,Math.sqrt(W*H/330)),cols=Math.ceil(W/cell)+2,rowH=cell*.62,rows=Math.ceil(H/rowH)+3,L=[];
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)L.push([(c-.5+(r%2)*.5)*cell+rnd(-6,6),r*rowH+rnd(-5,5),rnd(-.5,.5),cell*rnd(.74,.9),LOOK[pick(REAL)],R(),rnd(.9,1.1)]);
+    const slab=rows*rowH,t0=performance.now();let done=false;SFX.rattle();
+    const step=()=>{
+      const u=(performance.now()-t0)/1250;
+      if(u>=.5&&!done){done=true;mid()}
+      const e=u<.5?ease(Math.min(1,u/.46))*.5:.5+ease(clamp((u-.54)/.46,0,1))*.5;
+      const y0=lerp(-slab-cell,H+cell*2,e)+(.5-Math.abs(e-.5))*0;
+      for(const b of L)GW.bean(b[0],y0+b[1]+(H-slab)*0,b[2]+(e-.5)*b[6]*1.2,b[3],b[4],b[5],0,u<.5?.7:-.7,0,1,0,0,0,.5,0,1);
+      GW.flush();
+      if(u<1)requestAnimationFrame(step);else{cv.style.display='none';wiping=false;res()}
+    };step();
+  });
+}
+function show(id){$$('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
+
+/* ============================================================ scene: title */
+function rays(c1,c2,cx,cy,sp){
+  bg.fillStyle=c1;bg.fillRect(0,0,W,H);bg.fillStyle=c2;const n=14,r=Math.hypot(W,H);
+  for(let i=0;i<n;i++){const a=i/n*TAU+(calm?0:T*sp);bg.beginPath();bg.moveTo(cx,cy);bg.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);bg.lineTo(cx+Math.cos(a+PI/n)*r,cy+Math.sin(a+PI/n)*r);bg.fill()}
+}
+const titleScene={
+  L:[],age:0,
+  enter(){this.age=0;this.resize(true)},
+  resize(fresh){
+    const cv=document.createElement('canvas'),c=cv.getContext('2d',{willReadFrequently:true});cv.width=W;cv.height=H;
+    const F='"Cooper Black","Cooper Std Black","Cooper Std","Arial Black",sans-serif',low=$('#title').classList.contains('on')?($('#title .tag').getBoundingClientRect().top||H*.6):H*.6;
+    const wide=Math.min(W*.92,1050),room=Math.max(140,low-30);
+    c.font=`900 100px ${F}`;let s2=wide/c.measureText('SIMULATOR').width*100,s1=Math.min(s2*(H>W*1.3?2.1:1.5),wide/c.measureText('BEAN').width*100);
+    const tot=(s1+s2)*.86;if(tot>room){s1*=room/tot;s2*=room/tot}
+    const y1=(low-(s1+s2)*.86)/2+s1*.76+6,y2=y1+s2*.86;
+    this.words=[['BEAN',s1,y1],['SIMULATOR',s2,y2]];this.F=F;
+    const pts=[];
+    this.words.forEach(([t,s,y],wi)=>{
+      c.clearRect(0,0,W,H);c.font=`900 ${s}px ${F}`;c.textAlign='center';c.fillStyle='#000';c.fillText(t,W/2,y);
+      const im=c.getImageData(0,0,W,H).data,st=clamp(s/(wi?12.5:15),4.6,14);
+      let row=0;for(let yy=Math.max(0,y-s);yy<y+s*.25;yy+=st*.8){row++;for(let xx=(row%2)*st*.5;xx<W;xx+=st)if(yy<H&&im[((yy|0)*W+(xx|0))*4+3]>120)pts.push([xx+rnd(-1,1),yy+rnd(-1,1),wi,st])}
+    });
+    const dark=['black','runner','black','jacobd'],light=['navy','navy','lima','navy','pinto','cranberry'];
+    const old=this.L;
+    this.L=pts.map((p,i)=>{const o=old[i],k=p[2]?LOOK[pick(light)]:pick([LOOK.black,RED,RED,LOOK.black,RED]);
+      return{tx:p[0],ty:p[1],x:o&&!fresh?o.x:p[0]+rnd(-60,60),y:o&&!fresh?o.y:calm?p[1]:-rnd(20,H*.9)-(W?Math.abs(p[0]/W-.5)*200:0),vx:0,vy:0,a:rnd(-3,3),ta:rnd(-.7,.7),s:p[3]*rnd(.72,.86),k,seed:R(),bl:rnd(0,6)}});
+  },
+  update(dt){
+    this.age+=dt;const R2=clamp(W*.09,50,110);
+    for(const b of this.L){
+      let ax=(b.tx-b.x)*55-b.vx*9,ay=(b.ty-b.y)*55-b.vy*9;
+      if(b.y<b.ty-90&&this.age<3){ax=(b.tx-b.x)*6-b.vx;ay=1900}
+      if(mouse.seen){const dx=b.x-mouse.x,dy=b.y-mouse.y,d=Math.hypot(dx,dy);if(d<R2&&d>.1){const f=(1-d/R2)*(mouse.down?9000:3600);ax+=dx/d*f;ay+=dy/d*f}}
+      b.vx+=ax*dt;b.vy+=ay*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=(b.ta-b.a)*Math.min(1,dt*6)+b.vx*dt*.01;b.bl-=dt;if(b.bl<-.13)b.bl=rnd(2,9);
+    }
+  },
+  draw(){
+    rays('#1fa596','#29b4a4',W/2,H*.36,.03);
+    const al=clamp(this.age-.5,0,1);bg.globalAlpha=al;bg.textAlign='center';bg.fillStyle='#0b4f48';
+    for(const[t,s,y]of this.words){bg.font=`900 ${s}px ${this.F}`;for(let i=1;i<=3;i++)bg.fillText(t,W/2+i*s*.012,y+i*s*.018)}bg.globalAlpha=1;
+    const mx=mouse.seen?mouse.x:W/2+Math.sin(T*.6)*W*.4,my=mouse.seen?mouse.y:H*.75;
+    for(const b of this.L){const dx=mx-b.x,dy=my-b.y,d=Math.hypot(dx,dy)+.01,m=Math.min(1,d/40);G.bean(b.x,b.y,b.a,b.s,b.k,b.seed,dx/d*m,dy/d*m,b.bl<0?1:0,1.25,0,0,0,0,0,1)}
+  },
+  tap(){SFX.rattle()}
+};
+const RED={A:'#8e1626',B:'#5b0c18',a:hex('#a3182b'),b:hex('#5b0c18'),pat:0,w:.56,bend:.32,size:1};
+const raysScene={update(){},draw(){rays('#1fa596','#29b4a4',W/2,H*.2,.02)}};
+
+/* ============================================================ run state */
+let S=null,runId=0;const QUIT=Symbol('quit');
+const M=['Moisture','Dignity','Beanness'],MC=['#5cc4ff','#ff9ec4','#ffc933'];
+$$('[data-hud]').forEach(h=>{
+  const w=document.createElement('div');w.className='where';w.innerHTML='<span></span><small></small>';
+  const m=document.createElement('div');m.className='meters';
+  M.forEach((n,i)=>{const d=document.createElement('div');d.className='meter';d.innerHTML=`<span>${n}</span><span class="dl"></span><div class="bar" role="meter" aria-label="${n}" aria-valuemin="0" aria-valuemax="100"><i style="background:${MC[i]}"></i></div>`;m.append(d)});
+  const q=document.createElement('button');q.className='quit';q.textContent='Quit';q.onclick=()=>{SFX.click();goHome()};
+  h.append(w,m,q);
+});
+const PLACE={soil:'The Soil',vine:'The Vine',pod:'The Pod',sort:'The Sorting',pot:'The Pot',sand:'Just the Pot'};
+function hud(deltas){
+  $$('[data-hud]').forEach(h=>{
+    h.querySelector('.where span').textContent=PLACE[sceneName]||'';
+    h.querySelector('.where small').textContent=S?`Day ${S.day}, ${S.bean.name}`:'No objectives';
+    h.querySelector('.meters').style.display=S?'':'none';
+    if(S)h.querySelectorAll('.meter').forEach((m,i)=>{
+      m.querySelector('i').style.width=S.m[i]+'%';m.querySelector('.bar').setAttribute('aria-valuenow',Math.round(S.m[i]));
+      m.classList.toggle('low',S.m[i]<18||(i===0&&S.m[i]>84));
+      const d=m.querySelector('.dl');if(deltas){d.classList.remove('go');if(deltas[i]){d.textContent=(deltas[i]>0?'+':'−')+Math.abs(deltas[i]);d.style.color=deltas[i]>0?'#b8f7c4':'#ffb3a6';void d.offsetWidth;d.classList.add('go')}}
+    });
+  });
+}
+function perked(id,d){
+  let[m,g,b]=d;
+  // balance: tuned by simulating thousands of beans who will never know
+  g*=g>0?.75:1.15;b*=b>0?.55:1.3;
+  if(id==='tepary'){if(m<0)m*=.5;if(m>5)g-=2}
+  if(id==='lima'&&g<0)g*=.5;
+  if(id==='runner')g*=1.5;
+  if(id==='navy'&&m>0)m*=1.4;
+  if(id==='jacob'&&b>0)b*=1.35;
+  if(id==='cranberry'&&b<0)b*=.5;
+  if(id==='jelly'&&m>0)m*=1.5;
+  return[m,g,b].map(Math.round);
+}
+function apply(d){
+  d=perked(S.bean.id,d);const o=[...S.m];S.m=S.m.map((v,i)=>clamp(v+d[i],0,100));hud(S.m.map((v,i)=>v-o[i]));
+}
+const early=m=>m[0]>=100?'swamp':m[0]<=0?'pie':m[1]<=0?'beanbag':m[2]<=0?'pea':null;
+
+/* narration */
+const sayEl=$('#say'),liveEl=$('#live'),chEl=$('#choices');let skip=null;
+function narrate(t){
+  const id=runId;liveEl.textContent=t;speak(t);chEl.replaceChildren();
+  return new Promise((res,rej)=>{
+    let i=0,acc=0,l=performance.now();const a=document.createElement('span'),b=document.createElement('span');b.className='ghost';sayEl.replaceChildren(a,b);
+    const fin=()=>{a.textContent=t;b.textContent='';skip=null;res()};
+    if(calm){fin();return}skip=()=>{i=t.length};
+    const st=()=>{if(id!==runId){skip=null;rej(QUIT);return}
+      const n=performance.now();acc+=n-l;l=n;while(acc>15&&i<t.length){acc-=/[.,?!]/.test(t[i-1]||'')&&t[i]===' '?90:15;i++;if(i%4===0&&!save.voice)SFX.blip()}
+      if(i>=t.length)return fin();a.textContent=t.slice(0,i);b.textContent=t.slice(i);setTimeout(st,16)};st();
+  });
+}
+$('.panel').addEventListener('pointerdown',e=>{if(skip&&!e.target.closest('button'))skip()});
+function choose(list,cls=''){
+  const id=runId;
+  return new Promise((res,rej)=>{
+    chEl.className='choices '+cls;chEl.replaceChildren(...list.map((o,i)=>{
+      const b=document.createElement('button');b.className='choice'+(o.go?' go':'');b.innerHTML='<i class="fill"></i><span></span>';b.lastChild.textContent=o.hold?o.t+' (hold)':o.t;
+      const ok=x=>{if(id!==runId)return rej(QUIT);SFX.click();chEl.replaceChildren();res(x)};
+      if(!o.hold)b.onclick=()=>ok(i);
+      else{
+        let t0=0,raf=0;const f=b.firstChild;
+        const start=e=>{if(t0||(e.type==='keydown'&&e.key!==' '&&e.key!=='Enter'))return;e.preventDefault();t0=performance.now();
+          const tick=()=>{if(!t0)return;const u=(performance.now()-t0)/1700;f.style.transform=`scaleX(${Math.min(1,u)})`;life.strain=u;if(R()<.3)tone(90+u*160,.05,'sawtooth',.04);
+            if(u>=1){t0=0;life.strain=0;life.pop();ok(i)}else raf=requestAnimationFrame(tick)};tick()};
+        const stop=()=>{if(!t0)return;cancelAnimationFrame(raf);t0=0;life.strain=0;f.style.transform='';b.lastChild.textContent='Longer than that'};
+        b.addEventListener('pointerdown',start);b.addEventListener('keydown',start);for(const ev of['pointerup','pointerleave','pointercancel','keyup','blur'])b.addEventListener(ev,stop);
+        b.addEventListener('contextmenu',e=>e.preventDefault());
+      }
+      return b}));
+  });
+}
+addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]'))return;
+  if($('#life').classList.contains('on')){
+    if(skip&&(e.key===' '||e.key==='Enter')){e.preventDefault();skip();return}
+    const n=+e.key,b=chEl.children[n-1];if(n&&b&&!e.repeat){b.focus();if(!b.textContent.includes('(hold)')&&!b.textContent.includes('Longer'))b.click()}
+    else if((e.key===' '||e.key==='Enter')&&chEl.children.length===1&&document.activeElement!==chEl.firstChild){e.preventDefault();chEl.firstChild.click()}
+  }
+  if($('#sort').classList.contains('on')&&e.key===' '&&document.activeElement!==$('#bReject')){e.preventDefault();sortScene.rejectZone()}
+});
+const go=()=>choose([{t:pick(NEXT),go:1}]);
+
+/* ============================================================ scene: life (soil / vine / pod) */
+const POKES=['Please don’t.','I felt that.','I’m working.','What are you hoping for?','That’s my whole body.','Again? Sure.','I’ll remember this. I won’t.','You have fingers and this is what you do.','Ow, legally.','I’m a bean.'];
+const life={
+  stage:'soil',strain:0,x:0,y:0,a:0,va:0,s:60,sq:0,vs:0,blink:3,sb:300,tod:.2,todT:.2,grow:.2,growT:.2,say:'',sayT:0,parts:[],gary:-.2,panelMax:0,mouthT:0,
+  enter(st){this.stage=st;this.panelMax=0;this.say='';this.sayT=0;this.parts=[];this.gary=-.2;this.grow=this.growT=st==='vine'?.12:.3;this.sb=0;this.rocks=Array.from({length:46},()=>[R(),R(),rnd(4,17),rnd(.6,1),R()*PI]);this.leaves=Array.from({length:26},()=>[R(),R(),rnd(60,170),R()*PI,R()])},
+  pop(){this.vs=5;this.va=rnd(-6,6);SFX.boing()},
+  spin(n){this.todT+=Math.min(2,Math.max(1,Math.round(n/3)));this.growT=Math.min(1,this.growT+.15)},
+  tap(x,y){
+    if(Math.hypot(x-this.x,y-this.y)<this.s*1.15){S.pokes++;this.vs=6;this.va+=(x<this.x?1:-1)*rnd(4,8);SFX.boing();this.say=POKES[(S.pokes-1)%POKES.length];this.sayT=2.2;
+      if(S.pokes===12)this.say='Twelve. That’s twelve.'}
+  },
+  update(dt){
+    const pn=$('.panel').offsetHeight;this.panelMax=Math.max(this.panelMax,Math.min(pn,H*.6));const tgt=H-this.panelMax-22;this.sb=this.sb?lerp(this.sb,tgt,Math.min(1,dt*5)):tgt;
+    const sp=this.todT-this.tod;this.tod+=sp>.001?Math.min(sp,dt*Math.max(.12,sp*1.7)):0;
+    this.grow=lerp(this.grow,this.growT,Math.min(1,dt*1.4));
+    this.va+=(-this.a*60-this.va*5)*dt;this.a+=this.va*dt;this.vs+=(-this.sq*160-this.vs*9)*dt;this.sq+=this.vs*dt;
+    this.blink-=dt;if(this.blink<-.14)this.blink=rnd(1.5,5);this.sayT-=dt;this.gary+=dt*.016;if(this.gary>1.25)this.gary=-.25;
+  },
+  draw(){
+    const top=$('#life .hud').offsetHeight+18,bot=this.sb,av=Math.max(120,bot-top),id=S.bean.id,k=LOOK[id];
+    this[this.stage](top,bot,av);
+    const strain=this.strain,jx=strain?rnd(-1,1)*strain*4:0,jy=strain?rnd(-1,1)*strain*4:0;
+    const breathe=calm?0:Math.sin(T*1.7)*.012,s=this.s*(1+this.sq*.18+breathe),x=this.x+jx,y=this.y+jy,a=this.a*.5+(this.tilt||0);
+    let lx=.15,ly=.2;if(mouse.seen){const dx=mouse.x-x,dy=mouse.y-y,d=Math.hypot(dx,dy)+1,m=Math.min(1,d/90);lx=dx/d*m;ly=dy/d*m}
+    const dry=clamp((26-S.m[0])/26,0,1),lid=this.blink<0?1:strain?.35:S.m[1]<20?.4:0,b=S.bean;
+    G.bean(x,y,a,s,k,.37,lx,ly,lid,1,dry,0,b.mouth-(S.m[1]<25?.3:0),strain?.25+strain*.5:this.sayT>1.6?.6:0,strain?.5:b.brow,1);
+    drawAcc(fg,id,x,y,a,s,T);
+    if(S.m[0]>78){fg.fillStyle='rgba(120,205,255,.9)';for(let i=0;i<4;i++){const u=(T*.5+i/4)%1;fg.beginPath();fg.arc(x+(i-1.5)*s*.45,y+s*.35+u*s*.7,s*.05*(1-u*.5),0,TAU);fg.fill()}}
+    if(this.sayT>0)bubble(this.say,x+s*.5,y-s*1.05-8);
+    if(this.after)this.after();this.after=null;
+  },
+  sky(gy){
+    const t=((this.tod%1)+1)%1,ph=t*TAU,day=clamp(Math.sin(ph)*2.2+.35,0,1),dusk=clamp(1-Math.abs(Math.sin(ph))*3.2,0,1);
+    const g=bg.createLinearGradient(0,0,0,gy);g.addColorStop(0,mixHex('#101b3f','#2cb0a4',day));g.addColorStop(1,dusk>.3?mixHex('#c7ecd8','#ff9d5c',dusk*day):mixHex('#33547a','#c7ecd8',day));bg.fillStyle=g;bg.fillRect(0,0,W,gy+2);
+    if(day<.6){bg.fillStyle=`rgba(255,255,255,${.8*(1-day)})`;for(let i=0;i<50;i++)bg.fillRect((i*197.3)%W,(i*83.7)%(gy||1),2,2)}
+    const orb=(p,c,r)=>{const u=p/PI,x=W*(.08+.84*u),y=gy*1.02-Math.sin(p)*gy*.78;bg.fillStyle=c;bg.beginPath();bg.arc(x,y,r,0,TAU);bg.fill();return[x,y]};
+    const r=clamp(Math.min(W,gy)*.11,18,44);
+    if(ph<PI)orb(ph,'#ffd23f',r);else{const[x,y]=orb(ph-PI,'#eef3ff',r*.8);bg.fillStyle='#cdd6ee';bg.beginPath();bg.arc(x-r*.2,y-r*.1,r*.15,0,TAU);bg.arc(x+r*.25,y+r*.2,r*.1,0,TAU);bg.fill()}
+    bg.fillStyle=mixHex('#17404a','#3f9f6d',day);bg.beginPath();bg.moveTo(0,gy);for(let x=0;x<=W+20;x+=20)bg.lineTo(x,gy-gy*.16-Math.sin(x*.006+1)*gy*.09);bg.lineTo(W,gy+2);bg.lineTo(0,gy+2);bg.fill();
+    bg.fillStyle=mixHex('#0f323a','#2c8455',day);bg.beginPath();bg.moveTo(0,gy);for(let x=0;x<=W+20;x+=20)bg.lineTo(x,gy-gy*.05-Math.sin(x*.009+4)*gy*.045);bg.lineTo(W,gy+2);bg.lineTo(0,gy+2);bg.fill();
+    return day;
+  },
+  earth(gy,day){
+    const g=bg.createLinearGradient(0,gy,0,H);g.addColorStop(0,'#6b4128');g.addColorStop(.4,'#4d2c1e');g.addColorStop(1,'#26151a');bg.fillStyle=g;bg.fillRect(0,gy,W,H-gy);
+    bg.fillStyle='rgba(255,205,140,.07)';for(let i=0;i<4;i++){const y=gy+(H-gy)*(.15+i*.2);bg.beginPath();bg.moveTo(0,y);for(let x=0;x<=W+30;x+=30)bg.lineTo(x,y+Math.sin(x*.008+i*2)*10);for(let x=W+30;x>=0;x-=30)bg.lineTo(x,y+16+Math.sin(x*.007+i*2)*13);bg.fill()}
+    for(const[a,b,r,q,rot]of this.rocks){bg.fillStyle=q>.8?'#8b7466':'#75594a';bg.beginPath();bg.ellipse(a*W,gy+30+b*(H-gy-30),r,r*.65*q,rot,0,TAU);bg.fill()}
+    bg.fillStyle=mixHex('#1c4a36','#58b04c',day);bg.fillRect(0,gy-5,W,11);for(let x=0;x<W;x+=13){const h=9+((x*7.3)%11);bg.beginPath();bg.moveTo(x,gy);bg.quadraticCurveTo(x+3,gy-h*.6,x+6+Math.sin(T*1.5+x)*2,gy-h);bg.lineTo(x+8,gy);bg.fill()}
+  },
+  soil(top,bot,av){
+    const gy=top+av*.27,day=this.sky(gy);this.earth(gy,day);
+    this.s=clamp(Math.min(W*.17,av*.2),34,96);this.x=W/2;this.y=gy+av*.41;this.tilt=0;const s=this.s;
+    // sign
+    const sx=W/2+Math.min(W*.27,250);bg.fillStyle='#7a4d2a';bg.fillRect(sx-3,gy-34,6,40);bg.fillStyle='#f4e6c3';bg.fillRect(sx-33,gy-54,66,27);bg.fillStyle='#1b1830';bg.font='900 15px "Arial Black",sans-serif';bg.textAlign='center';bg.fillText('PEAS',sx,gy-35);
+    // burrow
+    bg.fillStyle='#a9764e';bg.beginPath();for(let i=0;i<=40;i++){const a=i/40*TAU,r=1+.05*Math.sin(a*5)+.04*Math.sin(a*8+1);bg.lineTo(this.x+Math.cos(a)*s*1.72*r,this.y+Math.sin(a)*s*1.36*r)}bg.fill();
+    bg.fillStyle='#c08d61';bg.beginPath();bg.ellipse(this.x,this.y+s*.1,s*1.42,s*1.05,0,0,TAU);bg.fill();
+    // tiny root
+    bg.strokeStyle='#f0e2bd';bg.lineCap='round';bg.lineWidth=Math.max(2,s*.07);bg.beginPath();bg.moveTo(this.x,this.y+s*.4);bg.quadraticCurveTo(this.x+s*.15,this.y+s*(.6+this.grow*.6),this.x-s*.1,this.y+s*(.7+this.grow*1.6));bg.stroke();
+    if(this.grow>.45){bg.strokeStyle='#a7d46a';bg.beginPath();bg.moveTo(this.x+s*.1,this.y-s*.5);bg.quadraticCurveTo(this.x+s*.4,this.y-s,this.x+s*.12,lerp(this.y-s*.8,gy+8,(this.grow-.45)/.55));bg.stroke()}
+    // doug
+    G.bean(this.x+s*2.25,this.y+s*.35,.2,s*.42,LOOK.pebble,.6,0,0,0,0,0,0,0,0,0,1);
+    // gary
+    const n=16,gx=this.gary*W;bg.lineCap='round';const wy=i=>this.y+s*1.95+Math.sin((gx-i*9)*.03+T*2)*9;
+    bg.strokeStyle='#e58a86';bg.lineWidth=clamp(s*.24,11,20);bg.lineJoin='round';bg.beginPath();for(let i=0;i<n;i++)bg.lineTo(gx-i*9,wy(i));bg.stroke();
+    bg.strokeStyle='#c96a6c';bg.beginPath();for(let i=6;i<9;i++)bg.lineTo(gx-i*9,wy(i));bg.stroke();
+    for(const o of[-3,5]){bg.fillStyle='#fff';bg.beginPath();bg.arc(gx+o,wy(0)-7,5,0,TAU);bg.fill();bg.fillStyle='#111';bg.beginPath();bg.arc(gx+o+1.5,wy(0)-7,2.2,0,TAU);bg.fill()}
+  },
+  leaf(c,x,y,a,s,col,vein){c.save();c.translate(x,y);c.rotate(a);c.fillStyle=col;c.beginPath();c.moveTo(0,0);c.bezierCurveTo(s*.25,-s*.62,s*.8,-s*.42,s,0);c.bezierCurveTo(s*.8,s*.42,s*.25,s*.62,0,0);c.fill();c.strokeStyle=vein;c.lineWidth=Math.max(1,s*.035);c.beginPath();c.moveTo(0,0);c.lineTo(s*.86,0);for(const u of[.3,.52]){c.moveTo(s*u,0);c.lineTo(s*(u+.17),-s*.24);c.moveTo(s*u,0);c.lineTo(s*(u+.17),s*.24)}c.stroke();c.restore()},
+  vine(top,bot,av){
+    const gy=top+av*.9,day=this.sky(gy);this.earth(gy,day);
+    this.s=clamp(Math.min(W*.13,av*.15),30,78);const s=this.s,cx=W/2;const hy=lerp(gy-s*1.5,top+s*1.55,this.grow);
+    const sway=calm?0:Math.sin(T*1.1)*s*.12;this.x=cx+sway;this.y=hy;this.tilt=Math.sin(T*1.1)*.04;
+    // corn
+    const nx=cx+s*2.1,ct=top-10;bg.strokeStyle='#6fa83c';bg.lineCap='round';bg.lineWidth=s*.24;bg.beginPath();bg.moveTo(nx,gy);bg.lineTo(nx,ct);bg.stroke();
+    for(let i=0;i<4;i++)this.leaf(bg,nx,lerp(gy,ct,.18+i*.24),(i%2?PI+.5:-.5)+Math.sin(T+i)*.05,s*2,i%2?'#5b9a35':'#7ab548','#4a7f2a');
+    const ey=lerp(gy,ct,.55);bg.save();bg.translate(nx+s*.36,ey);bg.rotate(.3);bg.fillStyle='#ffcf3d';bg.beginPath();bg.ellipse(0,0,s*.34,s*.85,0,0,TAU);bg.fill();bg.fillStyle='#e3a91e';for(let r=-6;r<7;r++)for(let c=-2;c<3;c++)if((r*r)/42+(c*c)/6<1){bg.beginPath();bg.arc(c*s*.12,r*s*.12,s*.028,0,TAU);bg.fill()}
+    for(const o of[-.14,.14]){bg.fillStyle='#fff';bg.beginPath();bg.arc(o*s,-s*.25,s*.13,0,TAU);bg.fill();bg.fillStyle='#111';bg.beginPath();bg.arc(o*s-s*.04,-s*.23,s*.06,0,TAU);bg.fill()}bg.fillStyle='#7ab548';bg.beginPath();bg.moveTo(-s*.36,0);bg.quadraticCurveTo(-s*.4,s*.95,0,s*1.05);bg.quadraticCurveTo(s*.4,s*.95,s*.36,0);bg.quadraticCurveTo(0,s*.75,-s*.36,0);bg.fill();bg.restore();
+    // squash
+    const qx=cx-s*2.7;for(const[o,a]of[[-.9,-2.7],[.7,-.5],[0,-1.6]])this.leaf(bg,qx+o*s,gy-s*.1,a,s*1.5,'#3b8f4a','#256b35');
+    bg.fillStyle='#f08a24';for(const o of[-.55,.55,0]){bg.beginPath();bg.ellipse(qx+o*s*.8,gy-s*.38,s*.5,s*.46,0,0,TAU);bg.fill();bg.fillStyle='#ff9f3d'}
+    for(const o of[-.15,.2]){bg.fillStyle='#fff';bg.beginPath();bg.arc(qx+o*s,gy-s*.5,s*.13,0,TAU);bg.fill();bg.fillStyle='#111';bg.beginPath();bg.arc(qx+o*s+s*.03,gy-s*.52,s*.06,0,TAU);bg.fill()}
+    // you
+    const px=u=>cx+Math.sin(u*9)*s*.35*(1-u)+sway*u,py=u=>lerp(gy,hy+s*.4,u);
+    bg.strokeStyle='#8fcf4e';bg.lineWidth=Math.max(5,s*.16);bg.beginPath();for(let i=0;i<=30;i++)bg.lineTo(px(i/30),py(i/30));bg.stroke();
+    const n=Math.round(1+this.grow*7);for(let i=1;i<=n;i++){const u=i/(n+1),d=i%2?1:-1,a=(d>0?-.45:PI+.45)+Math.sin(T*1.4+i)*.07,z=s*(.95-u*.3);for(const o of[-1.05,1.05,0])this.leaf(bg,px(u)+d*s*.12,py(u),a+o,z*(o?.72:1),o?'#4aa84a':'#5cbd55','#2f7f38')}
+    for(const d of[-1,1])this.leaf(bg,this.x+d*s*.3,hy-s*.42,d>0?-.75:PI+.75,s*.8,'#79cf5c','#3f9a42');
+    if(S.bean.id==='runner'||this.grow>.6)for(let i=0;i<3;i++){const u=.35+i*.2,d=i%2?-1:1;const fx=px(u),fy=py(u),q=S.bean.id==='runner'?['#ff3b30','#c4161c']:['#f6e4ff','#c79be0'];bg.strokeStyle='#8fcf4e';bg.lineWidth=Math.max(2,s*.05);bg.beginPath();bg.moveTo(fx,fy);bg.quadraticCurveTo(fx+d*s*.5,fy-s*.1,fx+d*s*.95,fy-s*.62);bg.stroke();for(let j=0;j<4;j++){const v=.4+j*.2,ax=fx+d*s*.95*v,ay=fy-s*.62*v*v;bg.fillStyle=q[1];bg.beginPath();bg.ellipse(ax,ay,s*.13,s*.09,d*.6,0,TAU);bg.fill();bg.fillStyle=q[0];bg.beginPath();bg.ellipse(ax-d*s*.03,ay-s*.09,s*.13,s*.1,-d*.5,0,TAU);bg.fill()}}
+  },
+  pod(top,bot,av){
+    bg.fillStyle='#17664a';bg.fillRect(0,0,W,H);
+    for(const[a,b,s,r,c]of this.leaves)this.leaf(bg,a*W*1.1-40,b*H,r*2+Math.sin(T*.6+c*9)*.04,s*1.4,c>.6?'#1d7a55':c>.3?'#14583f':'#23885c','#114a36');
+    const cx=W/2,cy=top+av*.52,hw=Math.min(W*.47,560,av*1.5),s=hw*.158,hh=s*1.12;this.s=s*1.02;this.tilt=0;
+    const arc=x=>-Math.cos((x/hw)*1.25)*s*.5+s*.3;
+    const tip=u=>Math.pow(Math.max(0,1-u*u),.42);
+    const shell=(c,up,dn,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(cx-hw*1.02,cy+arc(-hw));for(let i=-20;i<=20;i++){const x=i/20*hw;c.lineTo(cx+x,cy-arc(x)*-1-up*tip(i/20))}for(let i=20;i>=-20;i--){const x=i/20*hw;c.lineTo(cx+x,cy+arc(x)+dn*tip(i/20))}c.fill()};
+    bg.strokeStyle='#4b8f35';bg.lineWidth=s*.24;bg.lineCap='round';bg.beginPath();bg.moveTo(cx-hw*1.0,cy+arc(-hw));bg.quadraticCurveTo(cx-hw*1.15,cy-s,cx-hw*1.05,cy-s*2.4);bg.stroke();
+    shell(bg,hh*1.32,hh*1.3,'#5fae3e');shell(bg,hh*1.12,hh*1.12,'#cdeaa0');shell(bg,hh*.86,hh*.9,'#b2da82');
+    const id=S.bean.id,k=id==='jelly'?LOOK.pinto:LOOK[id];
+    for(let i=0;i<5;i++){const x=(i-2)*hw*.355,y=cy+arc(x)-s*.02,a=Math.sin((x/hw)*1.25)*.32;
+      if(i===2){this.x=cx;this.y=y;continue}
+      if(i===3&&S.noKevin)continue;
+      const kev=i===3,bl=Math.sin(T*.9+i*2.1)>.985?1:0,dx=this.x-(cx+x);
+      G.bean(cx+x,y+Math.sin(T*1.6+i)*1.4,a,s*.98,k,.11+i*.21,kev?-.9:Math.sin(T*.5+i*1.7)*.8,kev?.05:.1,bl,1,0,0,kev?.9:0,0,0,1);
+      if(kev){const y0=cy-hh*1.5-6;this.after=()=>{fg.font='700 15px "Gill Sans","Trebuchet MS",sans-serif';fg.textAlign='center';fg.fillStyle='#fff';fg.fillText('Kevin',cx+x,y0+arc(x));fg.strokeStyle='#fff';fg.lineWidth=2;fg.beginPath();fg.moveTo(cx+x,y0+arc(x)+6);fg.lineTo(cx+x,y0+arc(x)+18);fg.stroke()}}
+    }
+    // front lip
+    fg.fillStyle='#74bf4c';fg.beginPath();for(let i=-20;i<=20;i++){const x=i/20*hw,e=tip(i/20);fg.lineTo(cx+x,cy+arc(x)+hh*.62*e)}for(let i=20;i>=-20;i--){const x=i/20*hw,e=tip(i/20);fg.lineTo(cx+x,cy+arc(x)+hh*1.32*e)}fg.fill();
+    fg.strokeStyle='#a5dd78';fg.lineWidth=3;fg.beginPath();for(let i=-20;i<=20;i++){const x=i/20*hw,e=tip(i/20);fg.lineTo(cx+x,cy+arc(x)+hh*.62*e)}fg.stroke();
+  }
+};
+function bubble(t,x,y){
+  fg.font='700 16px "Gill Sans","Gill Sans MT","Trebuchet MS",sans-serif';const w=fg.measureText(t).width+26;x=clamp(x,12,W-w-12);
+  fg.fillStyle='#fff';fg.beginPath();fg.roundRect(x,y-34,w,34,17);fg.fill();fg.beginPath();fg.moveTo(x+18,y-4);fg.lineTo(x+12,y+11);fg.lineTo(x+36,y-3);fg.fill();
+  fg.fillStyle='#1b1830';fg.textAlign='left';fg.fillText(t,x+13,y-12);
+}
+
+/* ============================================================ scene: the sorting */
+const sortScene={
+  items:[],done:null,flash:0,
+  enter(){
+    const me=S.bean.id,imp=shuffle(Object.keys(NOT).filter(k=>k!=='jelly'&&k!=='pebble')).slice(0,4);imp.push('pebble');if(me!=='jelly')imp.push('jelly');
+    let q=shuffle([...imp,...shuffle(REAL).slice(0,8)]);
+    this.items=[me,...q].map((k,i)=>({k,me:i===0,i,x:0,y:0,a:rnd(-.15,.15),st:0,vx:0,vy:0,va:0,seed:R(),off:rnd(-1,1)}));
+    this.t=0;this.pos=0;S.caught=0;S.missed=[];S.wrong=0;this.over=false;this.cap('This is the Sorting. Only true beans of the Americas (genus Phaseolus) go in the pot. Tap anything that isn’t one.');this.count();
+  },
+  cap(t){$('#sortCap').textContent=t;speak(t)},
+  count(){$('#sortCount').textContent=`Impostors out: ${S.caught}`},
+  geo(){const t=$('#sort .stackT').getBoundingClientRect().bottom,b=$('#sort .dock').getBoundingClientRect().top,u=clamp(Math.min(W/11,(b-t)/7),24,58);return{t,b,u,y:t+(b-t)*.62,gap:u*4.1}},
+  update(dt){
+    const g=this.geo();this.g=g;this.t+=dt;this.flash=Math.max(0,this.flash-dt);const sp=this.t<4.5?0.0001:g.u*(2.9+this.t*.025);this.pos+=sp*dt;
+    let live=0;
+    for(const o of this.items){
+      if(o.st===0){o.x=-g.u*2-o.i*g.gap+this.pos+(this.t>0?Math.min(1,this.t/1.2)*g.u*5:0);o.y=g.y-g.u*.62*LOOK[o.k].size*Math.min(1,LOOK[o.k].w/.62)+Math.sin(T*9+o.i)*1;live++;
+        if(o.x>W+g.u*2){o.st=2;if(NOT[o.k]&&!o.me){S.missed.push(o.k);SFX.bad();this.cap(pick([`The ${NOT[o.k][0].toLowerCase()} got through. It’s waving.`,`That was a ${NOT[o.k][0].toLowerCase()}. It’s in the pot now, telling everyone it’s a bean.`]))}}}
+      else if(o.st===1){live++;o.vy+=1500*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;o.a+=o.va*dt;
+        if(o.back&&o.vy>0&&o.y>g.y-g.u*.6){o.st=0;o.a=0;o.back=false}else if(o.y>H+200)o.st=2}
+    }
+    if(!live&&!this.over){this.over=true;const m=S.missed.length;
+      this.cap(m?`${m} impostor${m>1?'s':''} made it in. The soup committee has been notified.`:'Perfect sorting. A small bell rings. Nobody rang it.');if(!m)SFX.fanfare();const d=this.done;setTimeout(()=>d&&d(),calm?1500:2600)}
+  },
+  toss(o){
+    const g=this.g;o.st=1;o.vy=-820;o.vx=rnd(-160,160);o.va=rnd(-12,12);this.flash=.25;
+    if(o.me){o.back=true;o.vx=0;o.va=TAU*.9;S.selfReject=(S.selfReject||0)+1;SFX.bad();apply([0,-4,0]);this.cap('That was you. You’ve rejected yourself. The paperwork was flawless, but we’re overruling it.')}
+    else if(NOT[o.k]){S.caught++;save.caught[o.k]=1;SFX.stamp();apply([0,0,2]);this.cap(NOT[o.k][1]);if(o.k==='jelly'&&!save.jelly){save.jelly=true;S.unlock=true;this.cap('Jelly Bean. Its papers are in crayon. You can now play as it, against advice.')}persist()}
+    else{S.wrong++;SFX.bad();apply([0,-5,0]);this.cap(`That was a ${BY[o.k].name}. That was a real bean. It had plans.`)}
+    this.count();
+  },
+  tap(x,y){let best=null,bd=1e9;for(const o of this.items)if(o.st===0){const d=Math.hypot(o.x-x,(o.y-y)*.8);if(d<bd){bd=d;best=o}}if(best&&bd<Math.max(44,this.g.u*1.5))this.toss(best)},
+  rejectZone(){let best=null,bd=1e9;for(const o of this.items)if(o.st===0){const d=Math.abs(o.x-W/2);if(d<bd){bd=d;best=o}}if(best&&bd<this.g.u*2)this.toss(best);else this.cap('There’s nothing under the lamp. You’ve rejected the concept of it.')},
+  draw(){
+    const g=this.g||this.geo(),u=g.u;bg.fillStyle='#f2b72c';bg.fillRect(0,0,W,H);bg.fillStyle='#f7c64c';const ts=u*1.5;for(let y=0,r=0;y<g.y;y+=ts,r++)for(let x=(r%2)*ts;x<W;x+=ts*2)bg.fillRect(x,y,ts,ts);
+    // lamp cone
+    const ly=g.t+8;bg.fillStyle=`rgba(255,250,215,${.5+this.flash*1.4})`;bg.beginPath();bg.moveTo(W/2-u*.5,ly+u*.6);bg.lineTo(W/2+u*.5,ly+u*.6);bg.lineTo(W/2+u*2,g.y);bg.lineTo(W/2-u*2,g.y);bg.fill();
+    bg.fillStyle='#d9302c';bg.fillRect(W/2-3,0,6,ly);bg.beginPath();bg.arc(W/2,ly+u*.7,u*.85,PI,0);bg.fill();
+    // belt
+    bg.fillStyle='#1b1830';bg.beginPath();bg.roundRect(-40,g.y,W+80,u*.75,u*.37);bg.fill();bg.fillStyle='#403a5c';const o=(this.pos%(u*1.2));for(let x=-u*1.2+o;x<W+u;x+=u*1.2)bg.fillRect(x,g.y+4,u*.12,u*.75-8);
+    bg.fillStyle='#0d3f3a';bg.fillRect(0,g.y+u*.75,W,H);bg.fillStyle='#14554d';for(let x=u;x<W;x+=u*3)bg.fillRect(x,g.y+u*.75,u*.4,H);
+    for(const b of this.items){if(b.st===2||b.x<-u*3)continue;const L=LOOK[b.k],s=u*L.size,p=BY[b.k]&&b.k!=='jelly'||b.me?BY[b.k]:null,near=Math.abs(b.x-W/2)<u*2,fly=b.st===1;
+      const dx=(mouse.seen?mouse.x:W/2)-b.x,dy=(mouse.seen?mouse.y:g.t)-b.y,d=Math.hypot(dx,dy)+1;
+      G.bean(b.x,b.y,b.a,s,L,b.seed,dx/d,dy/d,Math.sin(T*1.3+b.i*4)>.98?1:0,b.k==='pebble'?0:1,0,0,p?p.mouth:.3,fly?.9:near&&NOT[b.k]&&!b.me?.35:0,fly?-.5:p?p.brow:-.3,1);
+      if(b.me){drawAcc(fg,b.k,b.x,b.y,b.a,s,T);you(b.x,b.y-s*1.15)}}
+  }
+};
+function you(x,y){const o=calm?0:Math.sin(T*5)*4;fg.fillStyle='#fff';fg.strokeStyle='#1b1830';fg.lineWidth=5;fg.lineJoin='round';fg.font='900 17px "Cooper Black","Arial Black",sans-serif';fg.textAlign='center';fg.strokeText('YOU',x,y-14+o);fg.fillText('YOU',x,y-14+o);fg.beginPath();fg.moveTo(x-8,y-9+o);fg.lineTo(x+8,y-9+o);fg.lineTo(x,y+2+o);fg.closePath();fg.stroke();fg.fill()}
+
+/* ============================================================ scene: the pot (physics) */
+const MAXB=1100;
+const P={x:new Float32Array(MAXB*2),y:new Float32Array(MAXB*2),px:new Float32Array(MAXB*2),py:new Float32Array(MAXB*2),r:new Float32Array(MAXB*2)};
+const B={n:0,L:new Float32Array(MAXB),h:new Float32Array(MAXB),seed:new Float32Array(MAXB),pop:new Float32Array(MAXB),k:Array(MAXB)};
+const CELL=36,GX0=-900,GY0=-900,GW_=50,GH_=42,cnt=new Int32Array(GW_*GH_+1),cel=new Int32Array(MAXB*2),ord=new Int32Array(MAXB*2);
+const HEATN=['Off','Rumor','Warm','Bath','Simmer','Simmer','Boil','Rolling boil','Argument','Volcano','Regret'];
+const pot={
+  D:340,hw:300,cr:70,scale:1,ox:0,vox:0,shake:0,temp:0,heat:0,grav:1,auto:0,sp:{x:0,y:-400,px:0,py:-400,on:false},steam:[],bub:[],water:78,sand:false,
+  layout(){
+    const t=$('#pot .stackT').getBoundingClientRect().bottom||150,b=$('#pot .dock').getBoundingClientRect().top||H-100;
+    this.scale=clamp((b-t)/480,.5,1.7);const hw=clamp(W/this.scale/2-34,150,410);this.hw=hw;this.cx=W/2;this.top=b-(this.D+64)*this.scale;
+  },
+  resize(){this.layout()},
+  enter(sand){
+    this.sand=sand;B.n=0;this.temp=this.heat=0;$('#heat').value=0;$('#heatName').textContent=HEATN[0];this.grav=1;this.done=0;this.burn=0;this.stick=0;this.out=0;this.over=false;this.ox=0;this.shake=0;this.auto=0;this.queue=[];this.steam=[];this.bub=[];this.said={};this.capT=0;this.popped=false;this.sinceStir=0;
+    $('#pot').className='screen on '+(sand?'sand':'story');$('#bGrav').textContent='Gravity: Earth';this.layout();
+    const area=this.hw*2*this.D;let n=Math.round(area/470*(sand?.35:.62)*save.many*(sand?1:.9));n=Math.min(n,sand?500:560);
+    if(!sand){
+      this.add(S.bean.id,0,-2500,0);
+      let anc=[];for(const id in save.beans)for(let i=0;i<Math.min(6,save.beans[id].n);i++)anc.push(id);S.anc=anc.length;
+      const ex=[];S.missed.forEach(k=>{for(let i=0;i<(k==='vanilla'?2:5);i++)ex.push(k)});
+      const fam=shuffle(REAL).slice(0,4);this.queue=[...anc,...ex];while(this.queue.length<n)this.queue.push(pick(fam));this.queue=shuffle(this.queue);
+    }else{while(this.queue.length<n)this.queue.push(pick(REAL))}
+    this.bars();this.say(sand?'The pot, without the plot. Drag to stir. Pour more. Nobody is keeping track.':'The pot. Every bean hears about it. Drag to stir, turn up the heat, and simmer until done.',6);
+  },
+  say(t,d=4.5){$('#potCap').textContent=t;this.capT=d;speak(t)},
+  add(id,x,y,a=rnd(0,TAU),v=0){
+    if(B.n>=MAXB)return-1;const k=LOOK[id],i=B.n++,h=14.5*k.size,r=Math.max(3.4,h*Math.min(k.w,.95)*.98),L=Math.max(h*.25,2*(h-r)),c=Math.cos(a)*L/2,s=Math.sin(a)*L/2,p=i*2;
+    B.k[i]=k;B.L[i]=L;B.h[i]=h;B.seed[i]=R();B.pop[i]=0;
+    P.x[p]=P.px[p]=x-c;P.y[p]=y-s;P.py[p]=y-s-v;P.x[p+1]=P.px[p+1]=x+c;P.y[p+1]=y+s;P.py[p+1]=y+s-v;P.r[p]=P.r[p+1]=r;return i;
+  },
+  rm(i){const j=--B.n;if(i===j)return;B.k[i]=B.k[j];for(const f of['L','h','seed','pop'])B[f][i]=B[f][j];for(const f in P){P[f][i*2]=P[f][j*2];P[f][i*2+1]=P[f][j*2+1]}},
+  bars(){$('#gDone').style.width=this.done+'%';$('#gBurn').style.width=this.burn+'%';$('#bServe').textContent=this.done>=100?'Serve':'Serve early'},
+  step(){
+    const n=B.n*2,h=1/180,g=1500*this.grav*h*h,x=P.x,y=P.y,px=P.px,py=P.py,rr=P.r,Te=this.temp,w=this.water,sp=this.sp,t=this.pt=(this.pt||0)+h,hw=this.hw,D=this.D,cr=this.cr,ox=this.ox;
+    const wl=this.grav>0;
+    for(let i=0;i<n;i++){
+      let vx=x[i]-px[i],vy=y[i]-py[i];const inW=y[i]>w&&Math.abs(x[i]-ox)<hw&&wl;
+      if(inW){const c=Math.sin(x[i]*.021+t*.8)*Math.sin(x[i]*.047-t*1.3),f=Te*Te*(c>0?c*62:c*14);vx*=.976;vy*=.976;vy+=g*.42-f*h*h;if(Te>2)vx+=(R()-.5)*Te*.012}
+      else{vx*=.9985;vy=vy*.9985+g}
+      const v=vx*vx+vy*vy;if(v>144){const q=12/Math.sqrt(v);vx*=q;vy*=q}
+      px[i]=x[i];py[i]=y[i];x[i]+=vx;y[i]+=vy;
+    }
+    // rods
+    for(let i=0;i<B.n;i++){const a=i*2,b=a+1;let dx=x[b]-x[a],dy=y[b]-y[a],d=Math.sqrt(dx*dx+dy*dy)||.01;const q=(d-B.L[i])/d*.5;dx*=q;dy*=q;x[a]+=dx;y[a]+=dy;x[b]-=dx;y[b]-=dy}
+    // grid
+    cnt.fill(0);for(let i=0;i<n;i++){const c=clamp((x[i]-GX0)/CELL|0,0,GW_-1)+clamp((y[i]-GY0)/CELL|0,0,GH_-1)*GW_;cel[i]=c;cnt[c]++}
+    let s=0;for(let c=0;c<cnt.length;c++){s+=cnt[c];cnt[c]=s}for(let i=n-1;i>=0;i--)ord[--cnt[cel[i]]]=i;
+    const N=[0,1,GW_-1,GW_,GW_+1];
+    for(let i=0;i<n;i++){const ci=cel[i],xi=ci%GW_;
+      for(let q=0;q<5;q++){const c=ci+N[q];if(c>=GW_*GH_||(xi===0&&q===2)||(xi===GW_-1&&(q===1||q===4)))continue;
+        for(let e=cnt[c],E=cnt[c+1];e<E;e++){const j=ord[e];if(q===0&&j<=i)continue;if((i>>1)===(j>>1))continue;
+          const dx=x[j]-x[i],dy=y[j]-y[i],R0=rr[i]+rr[j],d2=dx*dx+dy*dy;if(d2>=R0*R0||d2<1e-6)continue;
+          const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,o=(R0-d)*.46;x[i]-=nx*o;y[i]-=ny*o;x[j]+=nx*o;y[j]+=ny*o;
+          // keep most of the push out of the velocity, and rub a little
+          const k=o*.7;px[i]-=nx*k;py[i]-=ny*k;px[j]+=nx*k;py[j]+=ny*k;
+          const rv=((x[j]-px[j])-(x[i]-px[i]))*-ny+((y[j]-py[j])-(y[i]-py[i]))*nx,f=rv*.12;px[i]-=-ny*f;py[i]-=nx*f;px[j]+=-ny*f;py[j]+=nx*f;
+        }}}
+    // walls, rim, spoon
+    const SR=30;
+    for(let i=0;i<n;i++){const r=rr[i];let dx=x[i]-ox;
+      if(y[i]>0){
+        if(Math.abs(dx)<hw+9){const L=hw-r;if(dx>L){x[i]=ox+L}else if(dx<-L){x[i]=ox-L}
+          if(y[i]>D-r){y[i]=D-r;px[i]+=(x[i]-px[i])*.12}
+          dx=x[i]-ox;const ax=Math.abs(dx)-(hw-cr),ay=y[i]-(D-cr);if(ax>0&&ay>0){const d=Math.hypot(ax,ay),m=cr-r;if(d>m&&d>0){x[i]=ox+Math.sign(dx)*((hw-cr)+ax/d*m);y[i]=D-cr+ay/d*m}}
+        }else{const L=hw+18+r;if(Math.abs(dx)<L)x[i]=ox+Math.sign(dx)*L;if(y[i]>D+46-r){y[i]=D+46-r;px[i]+=(x[i]-px[i])*.1}}
+      }else for(let q=-1;q<=1;q+=2){const cx=ox+q*(hw+9),ex=x[i]-cx,ey=y[i],d=Math.hypot(ex,ey),m=r+10;if(d<m&&d>.01){x[i]=cx+ex/d*m;y[i]=ey/d*m}}
+      if(sp.on){const ex=x[i]-sp.x,ey=y[i]-sp.y,d=Math.hypot(ex,ey),m=r+SR;if(d<m&&d>.01){x[i]=sp.x+ex/d*m;y[i]=sp.y+ey/d*m}}
+    }
+  },
+  erupt(x,pow){for(let i=0;i<B.n*2;i++){const d=Math.abs(P.x[i]-x);if(d<46&&P.y[i]>0&&P.y[i]<this.D+4&&Math.abs(P.x[i]-this.ox)<this.hw){P.py[i]+=pow*(1-d/70)*rnd(.7,1.1);P.px[i]+=rnd(-1,1)*pow*.22}}},
+  boom(){for(let i=0;i<B.n*2;i+=2){const a=rnd(-2.5,-.6),v=rnd(5,12);for(let j=i;j<i+2;j++){P.px[j]=P.x[j]-Math.cos(a)*v;P.py[j]=P.y[j]-Math.sin(a)*v}}SFX.toot();this.say('You pressed Regret. There were questions about what it did. There are fewer now.')},
+  pop(i){if(B.pop[i])return;B.pop[i]=.01;P.r[i*2]*=1.3;P.r[i*2+1]*=1.3;P.py[i*2]+=6;P.py[i*2+1]+=5;P.px[i*2]+=rnd(-3,3);SFX.pop()},
+  update(dt){
+    if(R()<.05)this.layout();const sc=this.scale;
+    this.temp=lerp(this.temp,this.heat,Math.min(1,dt*.7));
+    // pouring
+    let q=Math.min(this.queue.length,Math.ceil(dt*170));while(q-->0){const id=this.queue.pop();this.add(id,rnd(-.55,.55)*this.hw,-rnd(150,330),undefined,3);if(R()<.13)SFX.plop()}
+    if(this.pour&&B.n<MAXB){const id=$('#pourKind').value;for(let i=0;i<2;i++)this.add(id==='any'?pick(REAL):id==='not'?pick(Object.keys(NOT)):id,rnd(-40,40),-rnd(180,260),undefined,4);if(R()<.3)SFX.plop()}
+    // spoon
+    const sp=this.sp;let tx=sp.x,ty=sp.y,on=false;
+    if(this.auto>0){this.auto-=dt;on=true;tx=Math.sin(this.auto*7)*this.hw*.72;ty=this.D*.68+Math.cos(this.auto*14)*this.D*.16}
+    else if(mouse.down&&!this.over){on=true;tx=(mouse.x-this.cx)/sc;ty=(mouse.y-this.top)/sc}
+    if(on&&!sp.on){sp.x=tx;sp.y=Math.min(ty,-60);}
+    sp.on=on;
+    const inPot=on&&sp.y>this.water&&Math.abs(sp.x)<this.hw;this.sinceStir=inPot&&Math.hypot(tx-sp.x,ty-sp.y)>3?0:this.sinceStir+dt;
+    if(this.shake>0){this.shake-=dt}
+    // physics at a fixed 180Hz
+    this.acc=Math.min(.05,(this.acc||0)+dt);while(this.acc>=1/180){this.acc-=1/180;
+      if(on){const mx=clamp((tx-sp.x)*.12,-6,6),my=clamp((ty-sp.y)*.12,-6,6);sp.x+=mx;sp.y+=my}
+      this.ox=this.shake>0?Math.sin(this.shake*26)*34*Math.min(1,this.shake*1.6):this.ox*.9;this.step()}
+    if(!on){sp.x=lerp(sp.x,this.hw*.55,Math.min(1,dt*3));sp.y=lerp(sp.y,-230,Math.min(1,dt*3))}
+    // cooking
+    const Te=this.temp;
+    if(Te>8.2&&R()<dt*(Te-7.5)*1.1){this.erupt(rnd(-.85,.85)*this.hw,rnd(7,11));SFX.plop()}
+    if(Te>7.6)for(let i=0;i<B.n;i++)if(B.k[i].id==='nuna'&&!B.pop[i]&&P.y[i*2]>0&&R()<dt*.09){this.pop(i);if(i===0&&!this.sand){this.popped=true;this.say('You popped. In a soup. Everyone heard. You feel incredible.',6)}}
+    for(let i=0;i<B.n;i++)if(B.pop[i]>0&&B.pop[i]<1)B.pop[i]=Math.min(1,B.pop[i]+dt*8);
+    for(let i=B.n-1;i>0;i--)if(P.y[i*2]>900||P.y[i*2]<-2600||Math.abs(P.x[i*2])>W/sc/2+140)this.rm(i);
+    if(!this.sand&&!this.over)this.cook(dt,Te);
+    this.capT-=dt;if(this.sand&&this.capT<-9){this.say(pick([`There are ${B.n} beans. You could count them.`,'This is the whole mode.','Nothing is being simulated here except everything.',`${B.n} beans, all looking at your spoon.`,'You’re doing well. There’s no measure of it.']))}
+    // steam and bubbles
+    if(Te>2&&this.steam.length<40&&R()<dt*Te*1.6)this.steam.push([rnd(-.8,.8)*this.hw,this.water,0,rnd(14,30)]);
+    for(const s of this.steam){s[2]+=dt*.38;s[1]-=dt*70}this.steam=this.steam.filter(s=>s[2]<1);
+    if(Te>2.5&&this.bub.length<90&&R()<dt*Te*Te*.8)this.bub.push([rnd(-.95,.95)*this.hw,this.D-5,rnd(2,3+Te*.8),rnd(90,190)]);
+    for(const b of this.bub)b[1]-=b[3]*dt;this.bub=this.bub.filter(b=>b[1]>this.water);
+  },
+  cook(dt,Te){
+    const pinto=S.bean.id==='pinto',f=k=>{if(this.said[k])return false;return this.said[k]=true};
+    if(Te>1.5){this.done=Math.min(100,this.done+dt*(Te<3.5?1.3:Te<7.2?3.9:5.6))}
+    let b=-1.5;if(Te>7.2)b=(Te-6.4)*2.1;if(Te>3&&this.sinceStir>6)b=Math.max(b,0)+2.6;this.burn=clamp(this.burn+b*dt*(pinto?1.5:1),0,100);this.bars();
+    if(this.capT<0){
+      if(S.anc&&f('anc'))this.say(`You recognize ${S.anc} of these beans. They were also you.`);
+      else if(S.missed.length&&this.done>8&&f('imp'))this.say(`The ${NOT[S.missed[0]][0].toLowerCase()} is telling people it went to bean school.`);
+      else if(Te<1&&this.sinceStir>9&&f('cold'))this.say('This is a cold bath with friends. For soup, you’ll need heat.');
+      else if(Te>8&&f('hot'))this.say('That isn’t a simmer. That’s a grudge.');
+      else if(this.sinceStir>7&&Te>3&&f('stick'))this.say('Something is sticking to the bottom. It may be morale. Stir.');
+      else if(this.done>38&&f('mid'))this.say('It’s warm, and it smells like dinner. You choose not to think about that.');
+      else if(this.burn>45&&f('burn'))this.say('You can smell something burning. You hope it’s Kevin.');
+      else if(this.done>68&&f('rim'))this.say('A few beans have mentioned the rim, and what might be past it.');
+      else if(this.done>=100&&f('done'))this.say('You’re done. In the good way. Serve whenever you’re ready.',99);
+    }
+    if(this.burn>=100)return this.finish();
+    // over the side?
+    const ax=Math.abs((P.x[0]+P.x[1])/2-this.ox),ay=(P.y[0]+P.y[1])/2,ext=ax>this.hw+14&&ay>-10;this.out=ext?this.out+dt:0;
+    if(this.out>.1&&f('out'))this.say('You’re out. You’re out of the pot. Act like a crumb.',9);
+    if(this.out>2.2||ay>800||ax>W/this.scale/2+130)this.finish('escape');
+  },
+  finish(e){if(this.over)return;this.over=true;const m=S.m;
+    e=e||(this.popped?'pop':this.burn>=60?'refried':this.done<70?'crunchy':S.bean.id==='jelly'?'candy':S.missed.length>=3?'three':m[2]>=84&&m[2]>=m[1]?'magic':m[1]>=82?'heirloom':m[0]>=68?'broth':Math.min(...m)>=44?'burrito':'chili');
+    S.cook=Math.round(this.done);finishRun(e)},
+  draw(){
+    const c=bg,s=this.scale,cx=this.cx,ty=this.top,hw=this.hw,D=this.D;
+    // kitchen
+    c.fillStyle='#2a9d8f';c.fillRect(0,0,W,H);c.fillStyle='#31ab9c';const ts=64*s;for(let y=ty+(D+46)*s-ts,r=0;y>-ts;y-=ts,r++)for(let x=(r%2?ts:0)-ts;x<W;x+=ts*2)c.fillRect(x,y,ts-3,ts-3);
+    const fy=ty+(D+46)*s;c.fillStyle='#1b1830';c.fillRect(0,fy,W,H);c.fillStyle='#3b3558';c.fillRect(0,fy,W,5*s);
+    c.save();c.translate(cx+this.ox*s,ty);c.scale(s,s);
+    // flame
+    c.fillStyle='#46406a';c.fillRect(-hw*.6,D+36,hw*1.2,10);if(this.heat>0)for(let i=0;i<13;i++){const x=(i-6)*hw*.095,h=(6+this.heat*2.7)*(1+.25*Math.sin(T*17+i*2.3));for(const[z,col]of[[1,this.heat>7?'#ff7a2e':'#3fa3ff'],[.5,'#fff2b0']]){c.fillStyle=col;c.beginPath();c.moveTo(x-9*z,D+38);c.quadraticCurveTo(x-9*z,D+38-h*z*.6,x,D+38-h*z);c.quadraticCurveTo(x+9*z,D+38-h*z*.6,x+9*z,D+38);c.fill()}}
+    // pot body
+    const body=(o,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(-hw-o,0);c.lineTo(-hw-o,D-this.cr);c.quadraticCurveTo(-hw-o,D+o,-hw+this.cr,D+o);c.lineTo(hw-this.cr,D+o);c.quadraticCurveTo(hw+o,D+o,hw+o,D-this.cr);c.lineTo(hw+o,0);c.closePath();c.fill()};
+    c.strokeStyle='#8f1518';c.lineWidth=16;for(const q of[-1,1]){c.beginPath();c.moveTo(q*(hw+14),50);c.bezierCurveTo(q*(hw+62),46,q*(hw+62),112,q*(hw+14),108);c.stroke()}
+    body(18,'#d9302c');body(0,'#e9f4ee');
+    const dn=this.sand?.4:this.done/100,lin=c.createLinearGradient(0,this.water,0,D);const br=this.burn/100||0;
+    lin.addColorStop(0,mixHex('#d3ece0','#eab05c',dn));lin.addColorStop(1,mixHex('#bfe2cf',br>.4?'#5d2a17':'#c9793a',Math.max(dn,br)));
+    c.save();c.beginPath();c.moveTo(-hw,this.water);for(let x=-hw;x<=hw;x+=12)c.lineTo(x,this.water+Math.sin(x*.05+T*3)*(1+this.temp*.5));c.lineTo(hw,D-this.cr);c.quadraticCurveTo(hw,D,hw-this.cr,D);c.lineTo(-hw+this.cr,D);c.quadraticCurveTo(-hw,D,-hw,D-this.cr);c.closePath();c.fillStyle=lin;c.fill();c.restore();
+    c.fillStyle='#ff6a5c';for(const q of[-1,1]){c.beginPath();c.arc(q*(hw+9),0,10,0,TAU);c.fill()}
+    c.restore();
+    // beans
+    const sp=this.sp,mx=this.sp.on?sp.x:mouse.seen?(mouse.x-cx)/s:0,my=this.sp.on?sp.y:mouse.seen?(mouse.y-ty)/s:-300,hot=clamp((this.temp-5.5)/3,0,1);
+    for(let i=B.n-1;i>=0;i--){const a=i*2,b=a+1,x=(P.x[a]+P.x[b])/2,y=(P.y[a]+P.y[b])/2,an=Math.atan2(P.y[b]-P.y[a],P.x[b]-P.x[a]),dx=mx-x,dy=my-y,d=Math.sqrt(dx*dx+dy*dy)+1,sd=B.seed[i],me=i===0&&!this.sand,k=B.k[i];
+      if(me){const pn=G.bean;}
+      G.bean(cx+x*s,ty+y*s,an,B.h[i]*s*(me?1.12:1),k,sd,dx/d,dy/d,Math.sin(T*(.8+sd)+sd*60)>.985?1:0,k.pat===10?0:1.22,0,B.pop[i],0,hot*(.4+sd*.6),hot?-.5*hot:0,1)}
+    const f=fg;f.save();f.translate(cx+this.ox*s,ty);f.scale(s,s);
+    // broth veil and bubbles
+    f.fillStyle=mixHex('#d3ece0','#d98a3a',dn).replace('rgb','rgba').replace(')',`,${.13+dn*.1})`);f.beginPath();f.moveTo(-hw,this.water);for(let x=-hw;x<=hw;x+=12)f.lineTo(x,this.water+Math.sin(x*.05+T*3)*(1+this.temp*.5));f.lineTo(hw,D-this.cr);f.quadraticCurveTo(hw,D,hw-this.cr,D);f.lineTo(-hw+this.cr,D);f.quadraticCurveTo(-hw,D,-hw,D-this.cr);f.fill();
+    f.strokeStyle='rgba(255,255,255,.75)';f.lineWidth=1.6;for(const b of this.bub){f.beginPath();f.arc(b[0]+Math.sin(b[1]*.08)*4,b[1],b[2],0,TAU);f.stroke()}
+    for(const q of this.steam){f.fillStyle=`rgba(255,255,255,${.2*(1-q[2])})`;f.beginPath();f.arc(q[0]+Math.sin(q[1]*.02)*18,q[1],q[3]*(1+q[2]*1.6),0,TAU);f.fill()}
+    f.restore();
+    if(!this.sand&&B.n){const x=(P.x[0]+P.x[1])/2,y=(P.y[0]+P.y[1])/2,h=B.h[0];if(B.pop[0]<.5)drawAcc(f,S.bean.id,cx+x*s,ty+y*s,Math.atan2(P.y[1]-P.y[0],P.x[1]-P.x[0]),h*s*1.12,T);you(cx+x*s,ty+(y-h*1.2)*s)}
+    // spoon
+    const ang=.32,X=cx+sp.x*s,Y=ty+sp.y*s;f.save();f.translate(X,Y);f.rotate(ang);f.scale(s,s);f.fillStyle='#b87a42';f.strokeStyle='#6d4019';f.lineWidth=3;f.beginPath();f.roundRect(-8,-560,16,545,8);f.fill();f.stroke();f.beginPath();f.ellipse(0,0,25,33,0,0,TAU);f.fill();f.stroke();f.fillStyle='#d59a5f';f.beginPath();f.ellipse(-2,-1,15,22,0,0,TAU);f.fill();f.restore();
+  }
+};
+
+/* ============================================================ scene: ending rain */
+const endScene={L:[],enter(){const k=LOOK[S?S.bean.id:'pinto'];this.L=Array.from({length:Math.round(clamp(W/16,24,80))},()=>[R()*W,R()*H,rnd(12,30),rnd(30,90),R()*TAU,rnd(-1,1),R(),R()<.6?k:LOOK[pick(REAL)]])},
+  update(dt){if(calm)return;for(const b of this.L){b[1]+=b[3]*dt;b[4]+=b[5]*dt;if(b[1]>H+40){b[1]=-40;b[0]=R()*W}}},
+  draw(){rays('#f7bd2d','#ffca45',W/2,H*.5,.04);for(const b of this.L)G.bean(b[0],b[1],b[4],b[2],b[7],b[6],(W/2-b[0])/W*2,(H/2-b[1])/H*2,0,1,0,0,.6,0,0,1)}};
+
+/* ============================================================ flow */
+function setScene(name,sc,arg){sceneName=name;scene=sc;if(sc.enter)sc.enter(arg)}
+async function goHome(){runId++;hush();await wipe(()=>{S=null;show('title');setScene('title',titleScene)})}
+async function goSelect(){runId++;hush();await wipe(()=>{S=null;rack();show('select');setScene('select',raysScene);$('#rack').scrollTop=0})}
+function rack(){
+  $('#rack').replaceChildren(...BEANS.filter(b=>!b.locked||save.jelly).map(b=>{
+    const e=document.createElement('button');e.className='packet';
+    e.innerHTML=`<span class="top" style="background:${b.band}"><b></b><i></i></span><canvas width="424" height="300"></canvas><span class="txt"><span class="from"></span><span class="bio"></span><span class="perk"></span></span>`;
+    e.querySelector('b').textContent=b.name;e.querySelector('i').textContent=b.latin;e.querySelector('.from').textContent=b.from;e.querySelector('.bio').textContent=b.bio;e.querySelector('.perk').textContent=b.perk;
+    const cv=e.querySelector('canvas');cv.style.background=`color-mix(in srgb, ${b.band} 24%, #fff)`;portrait(cv,b.id,{y:.58});e.onclick=()=>{SFX.boing();startRun(b.id)};return e}));
+}
+function newState(id){return{bean:BY[id],m:[...BY[id].start],day:1,pokes:0,waits:0,dist:0,used:new Set(),missed:[],caught:0,wrong:0,anc:0,noKevin:false}}
+function pickEvent(st,turn){
+  const id=S.bean.id,own=EVENTS.find(e=>e.b===id&&e.s===st&&!S.used.has(e.id));if(own&&turn===1&&!(own.id==='x_pinto'&&S.noKevin))return own;
+  let L=EVENTS.filter(e=>e.s===st&&!e.b&&!S.used.has(e.id)&&e.not!==id&&!(e.k&&S.noKevin));const f=L.filter(e=>!save.seen.includes(e.id));return pick(f.length?f:L);
+}
+async function startRun(id){
+  const me=++runId;const ok=()=>{if(me!==runId)throw QUIT};
+  try{
+    for(const st of['soil','vine','pod']){
+      await wipe(()=>{if(me!==runId)return;if(st==='soil')S=newState(id);sayEl.textContent='';chEl.replaceChildren();show('life');setScene(st,life,st);hud()});ok();
+      await narrate(INTRO[st](S.bean));
+      for(let turn=0;turn<2;turn++){
+        const V=S.noKevin&&st==='pod'?VERBS[st].map(v=>v.t.includes('Kevin')?{t:'Lean where Kevin was',d:[2,-4,3],r:['You lean where Kevin was. You fall over.']}:v):VERBS[st];
+        const v=V[await choose(V,'verbs')];ok();const days=2+(R()*6|0);S.day+=days;if(/Wait|Sit/.test(v.t))S.waits++;life.spin(days);apply(v.d);await narrate(pick(v.r));await go();ok();
+        let e=early(S.m);if(e)return finishRun(e);
+        const ev=pickEvent(st,turn);S.used.add(ev.id);save.seen=[...save.seen.filter(x=>x!==ev.id),ev.id].slice(-14);
+        await narrate(ev.t);const c=ev.c[await choose(ev.c.map(c=>({t:c[0]})))];ok();
+        apply(c[2]);life.vs=4;if(c[3]){if(c[3].dist)S.dist+=c[3].dist;if(c[3].kevin)S.noKevin=true}S.day+=1+(R()*3|0);
+        await narrate(c[1]);await go();ok();e=early(S.m);if(e)return finishRun(e);
+      }
+    }
+    await wipe(()=>{if(me!==runId)return;S.day+=9;show('sort');setScene('sort',sortScene);hud()});ok();
+    await new Promise(r=>sortScene.done=r);ok();const e=early(S.m);if(e)return finishRun(e);
+    await wipe(()=>{if(me!==runId)return;S.day++;show('pot');setScene('pot',pot,false);hud()});
+  }catch(e){if(e!==QUIT)throw e}
+}
+async function finishRun(end){
+  const me=++runId;hush();const b=S.bean,E=ENDS[end],fresh=!save.ends[end];
+  const rec=save.beans[b.id]||(save.beans[b.id]={n:0,e:[]});rec.n++;if(!rec.e.includes(end))rec.e.push(end);save.ends[end]=(save.ends[end]||0)+1;save.runs++;persist();
+  await new Promise(r=>setTimeout(r,500));if(me!==runId)return;
+  await wipe(()=>{
+    if(me!==runId)return;show('end');setScene('end',endScene);$('.report').scrollTop=0;
+    portrait($('#endPic'),b.id,{y:end==='pop'?.5:.56,scale:end==='pop'?.8:1,pop:end==='pop'?1:0,dry:end==='pie'?1:0,a:end==='chili'?.12:-.08,lid:end==='heirloom'?.45:0});
+    $('.report .pic').style.background=b.band;$('#endPic').style.background=`color-mix(in srgb, ${b.band} 22%, #fff)`;$('#endBean').textContent=b.name;$('#endNew').textContent=fresh?`New ending, ${Object.keys(save.ends).length} of ${Object.keys(ENDS).length}`:`Ending seen ${save.ends[end]} times`;
+    $('#endTitle').textContent=E[0];$('#endText').textContent=E[1];
+    const st=[['Days lived',S.day],['Distance traveled',S.dist?S.dist+' inches':'None'],['Times poked',S.pokes],['Impostors caught',S.caught],['Real beans wronged',S.wrong],['Final score','Bean']];
+    $('#endStats').replaceChildren(...st.flatMap(([a,v])=>{const t=document.createElement('dt'),d=document.createElement('dd');t.textContent=a;d.textContent=v;return[t,d]}));
+    if(S.unlock){$('#endNew').textContent+='. Jelly Bean unlocked.'}
+    SFX.fanfare();if(save.gas)setTimeout(SFX.toot,1500);speak(E[0]+'. '+E[1]);
+  });
+  if(me===runId)$('#endTitle').focus({preventScroll:true});
+}
+function dex(){
+  const box=$('#dexIn'),sec=(t)=>{const h=document.createElement('h3');h.textContent=t;return h},grid=()=>{const d=document.createElement('div');d.className='dex';return d};
+  const it=(id,name,txt,known)=>{const e=document.createElement('div');e.className='it'+(known?'':' no');if(id){const c=document.createElement('canvas');c.width=176;c.height=148;e.append(c);portrait(c,id,known?{}:{});if(!known){const x=c.getContext('2d');x.globalCompositeOperation='source-in';x.fillStyle='#0d3f3a';x.fillRect(0,0,176,148)}}
+    const d=document.createElement('div'),b=document.createElement('b'),p=document.createElement('p');b.textContent=name;p.textContent=txt;d.append(b,p);e.append(d);return e};
+  const g1=grid(),g2=grid(),g3=grid();
+  for(const b of BEANS){if(b.locked&&!save.jelly)continue;const r=save.beans[b.id];g1.append(it(b.id,b.name,r?`${b.fact} Lived ${r.n} time${r.n>1?'s':''}.`:'Be this bean to learn about it.',!!r))}
+  for(const k in ENDS){const n=save.ends[k];g2.append(it(null,n?ENDS[k][0]:'Unknown fate',n?`${ENDS[k][2]}. Seen ${n} time${n>1?'s':''}.`:`Hint: ${ENDS[k][2].toLowerCase()}.`.replace('nuña','Nuña').replace('jelly bean','Jelly Bean'),!!n))}
+  for(const k in NOT){const c=save.caught[k];g3.append(it(k,c?NOT[k][0]:'At large',c?NOT[k][2]:'Catch it at the Sorting.',!!c))}
+  box.replaceChildren(sec(`Beans, ${Object.keys(save.beans).length} lived`),g1,sec(`Fates, ${Object.keys(save.ends).length} of ${Object.keys(ENDS).length}`),g2,sec(`Not beans, ${Object.keys(save.caught).length} of ${Object.keys(NOT).length}`),g3);
+  $('#dDex').showModal();$('#dDex').scrollTop=0;
+}
+
+/* ============================================================ controls */
+const on=(s,f)=>$(s).addEventListener('click',()=>{SFX.click();f()});
+on('#bPlay',goSelect);on('#bAgain',goSelect);on('#bDex',dex);on('#bDex2',dex);on('#bSet',()=>$('#dSet').showModal());
+on('#bPot',async()=>{runId++;await wipe(()=>{S=null;show('pot');setScene('sand',pot,true);hud()})});
+$$('[data-home]').forEach(b=>b.onclick=()=>{SFX.click();goHome()});$$('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$$('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+$('#bReject').onclick=()=>sortScene.rejectZone();
+$('#heat').oninput=e=>{pot.heat=+e.target.value;$('#heatName').textContent=HEATN[Math.round(pot.heat)]};
+on('#bStir',()=>pot.auto=2.7);$('#bShake').onclick=()=>{pot.shake=.9;SFX.rattle()};on('#bServe',()=>pot.finish());
+on('#bGrav',()=>{const g=[1,.17,0,-.5],i=(g.indexOf(pot.grav)+1)%4;pot.grav=g[i];$('#bGrav').textContent='Gravity: '+['Earth','Moon','None','Resigned'][i]});
+on('#bDrain',()=>{B.n=0;pot.queue=[];pot.say('The pot is empty. It’s very clean, and a little sad.')});$('#bBoom').onclick=()=>pot.boom();
+{const pb=$('#bPour');pb.addEventListener('pointerdown',()=>pot.pour=true);for(const e of['pointerup','pointercancel','blur'])addEventListener(e,()=>pot.pour=false);
+ pb.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')pot.pour=true});pb.addEventListener('keyup',()=>pot.pour=false);
+ $('#pourKind').innerHTML='<option value="any">Assorted</option>'+REAL.map(k=>`<option value="${k}">${BY[k].name}</option>`).join('')+'<option value="not">Not beans</option>'}
+const chk=(s,k)=>{const e=$(s);e.checked=save[k];e.onchange=()=>{save[k]=e.checked;persist();if(k!=='gas')hush();if(k==='gas'&&e.checked)SFX.toot()}};
+chk('#sSound','sound');chk('#sMusic','music');chk('#sVoice','voice');chk('#sf5','gas');
+$('#sMany').value=String(save.many);$('#sMany').onchange=e=>{save.many=+e.target.value;persist()};
+{let armed=false;$('#bErase').onclick=e=>{if(!armed){armed=true;e.target.textContent='Really?';setTimeout(()=>{armed=false;e.target.textContent='Erase'},3000);return}
+  Object.assign(save,{beans:{},ends:{},caught:{},seen:[],runs:0,jelly:false});persist();armed=false;e.target.textContent='Erased'}}
+
+console.log('%cYou’ve opened the console. The beans can see you.','font:16px Georgia;color:#1fa596');
+window.beanSim={save,EVENTS,VERBS,ENDS,BEANS,perked,early,pot,life,sortScene,B,P,get S(){return S},
+  jump(where,id='pinto'){runId++;S=newState(id);if(where==='pot'){show('pot');setScene('pot',pot,false)}else if(where==='sort'){show('sort');setScene('sort',sortScene)}else{show('life');setScene(where,life,where)}hud()},end(e,id){S=S||newState(id||'pinto');finishRun(e)}};
+
+resize();show('title');resize();setScene('title',titleScene);requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
